@@ -1,14 +1,165 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: () => import('@/views/HomeView.vue'),
+      redirect: '/login',
+    },
+    {
+      path: '/login',
+      name: 'Login',
+      component: () => import('@/views/auth/LoginView.vue'),
+      meta: { public: true, guestOnly: true, portal: 'user' },
+    },
+    {
+      path: '/admin/login',
+      name: 'AdminLogin',
+      component: () => import('@/views/auth/LoginView.vue'),
+      meta: { public: true, guestOnly: true, portal: 'admin' },
+    },
+    {
+      path: '/register',
+      name: 'Register',
+      component: () => import('@/views/auth/RegisterView.vue'),
+      meta: { public: true, guestOnly: true },
+    },
+    {
+      path: '/user',
+      component: () => import('@/layout/UserLayout.vue'),
+      redirect: '/user/dashboard',
+      meta: { requiresAuth: true, portal: 'user' },
+      children: [
+        {
+          path: 'dashboard',
+          name: 'UserDashboard',
+          component: () => import('@/views/user/Dashboard.vue'),
+          meta: {
+            title: '首页概览',
+            permission: 'user:dashboard',
+          },
+        },
+        {
+          path: 'profile',
+          name: 'UserProfile',
+          component: () => import('@/views/user/profile/ProfileIndex.vue'),
+          meta: {
+            title: '个人中心',
+            permission: 'user:profile',
+            allowWhenPasswordChange: true,
+          },
+        },
+      ],
+    },
+    {
+      path: '/admin',
+      component: () => import('@/layout/AdminLayout.vue'),
+      redirect: '/admin/dashboard',
+      meta: { requiresAuth: true, portal: 'admin' },
+      children: [
+        {
+          path: 'dashboard',
+          name: 'AdminDashboard',
+          component: () => import('@/views/admin/Dashboard.vue'),
+          meta: {
+            title: '系统首页',
+            permission: 'admin:dashboard',
+          },
+        },
+        {
+          path: 'users',
+          name: 'AdminUsers',
+          component: () => import('@/views/admin/system/UserIndex.vue'),
+          meta: {
+            title: '用户管理',
+            permission: 'admin:users',
+          },
+        },
+        {
+          path: 'roles',
+          name: 'AdminRoles',
+          component: () => import('@/views/admin/system/RoleIndex.vue'),
+          meta: {
+            title: '角色权限管理',
+            permission: 'admin:roles',
+          },
+        },
+        {
+          path: 'profile',
+          name: 'AdminProfile',
+          component: () => import('@/views/user/profile/ProfileIndex.vue'),
+          meta: {
+            title: '个人中心',
+            allowWhenPasswordChange: true,
+          },
+        },
+      ],
+    },
+    {
+      path: '/403',
+      name: 'Forbidden',
+      component: () => import('@/views/common/ForbiddenView.vue'),
+      meta: { public: true, title: '无权限访问' },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'NotFound',
+      component: () => import('@/views/common/NotFoundView.vue'),
+      meta: { public: true, title: '页面不存在' },
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore()
+
+  if (authStore.token && !authStore.initialized) {
+    try {
+      await authStore.fetchMe()
+    } catch {
+      authStore.clearSession()
+    }
+  }
+
+  if (to.meta.guestOnly) {
+    if (!authStore.isAuthenticated) return true
+    const target = authStore.mustChangePassword
+      ? `/${authStore.portal}/profile`
+      : authStore.homePath
+    return { path: target }
+  }
+
+  if (to.meta.public) return true
+
+  if (to.meta.requiresAuth) {
+    if (!authStore.isAuthenticated) {
+      const loginPath = to.meta.portal === 'admin' ? '/admin/login' : '/login'
+      return { path: loginPath, query: { redirect: to.fullPath } }
+    }
+
+    if (authStore.mustChangePassword) {
+      if (to.meta.allowWhenPasswordChange && to.meta.portal === authStore.portal) {
+        return true
+      }
+      return { path: authStore.portal === 'admin' ? '/admin/profile' : '/user/profile' }
+    }
+
+    const portal = to.meta.portal
+    if (portal && !authStore.hasPortal(portal)) return { name: 'Forbidden' }
+    if (to.meta.permission && !authStore.can(to.meta.permission)) {
+      return { name: 'Forbidden' }
+    }
+  }
+
+  return true
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title
+    ? `${to.meta.title} - 智慧农业信息管理平台`
+    : '智慧农业信息管理平台'
 })
 
 export default router

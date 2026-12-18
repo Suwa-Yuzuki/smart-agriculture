@@ -5,6 +5,10 @@ const cors = require('cors')
 const helmet = require('helmet')
 const morgan = require('morgan')
 const sequelize = require('./config/database')
+const apiRoutes = require('./routes')
+const errorHandler = require('./middleware/errorHandler')
+
+require('./models')
 
 const app = express()
 
@@ -45,17 +49,12 @@ app.get('/api/health', async (_req, res) => {
   }
 })
 
+app.use('/api', apiRoutes)
+
 app.use((_req, res) => {
   res.status(404).json({ code: 40401, message: '接口不存在', data: null })
 })
 
-app.use((error, _req, res, _next) => {
-  console.error(error)
-  res.status(error.status || 500).json({
-    code: error.code || 50000,
-    message: error.message || '服务器内部错误',
-    data: null,
-  })
-})
+app.use(errorHandler)
 
 module.exports = app
