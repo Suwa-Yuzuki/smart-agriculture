@@ -6,6 +6,18 @@ export const userMenuItems = [
     permission: 'user:dashboard',
   },
   {
+    path: '/user/farms',
+    title: '农场管理',
+    icon: 'MapLocation',
+    permission: 'user:farms',
+  },
+  {
+    path: '/user/crops',
+    title: '农作物管理',
+    icon: 'Grape',
+    permission: 'user:crops',
+  },
+  {
     path: '/user/profile',
     title: '个人中心',
     icon: 'User',
@@ -19,6 +31,18 @@ export const adminMenuItems = [
     title: '系统首页',
     icon: 'Odometer',
     permission: 'admin:dashboard',
+  },
+  {
+    path: '/admin/farms',
+    title: '农场与区域管理',
+    icon: 'MapLocation',
+    permission: 'admin:farms',
+  },
+  {
+    path: '/admin/crops',
+    title: '农作物档案管理',
+    icon: 'Grape',
+    permission: 'admin:crops',
   },
   {
     path: '/admin/users',

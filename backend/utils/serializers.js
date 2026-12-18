@@ -45,8 +45,96 @@ function serializeSession(access) {
   }
 }
 
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isNaN(number) ? null : number
+}
+
+function serializeFarm(farm) {
+  if (!farm) return null
+  const plain = farm.toJSON ? farm.toJSON() : farm
+  return {
+    id: plain.id,
+    name: plain.name,
+    location: plain.location,
+    area: numberOrNull(plain.area),
+    managerName: plain.managerName,
+    contact: plain.contact,
+    description: plain.description,
+    status: plain.status,
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+}
+
+function serializeFarmArea(area) {
+  if (!area) return null
+  const plain = area.toJSON ? area.toJSON() : area
+  const result = {
+    id: plain.id,
+    farmId: plain.farmId,
+    name: plain.name,
+    area: numberOrNull(plain.area),
+    location: plain.location,
+    description: plain.description,
+    status: plain.status,
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+  if (plain.farm) {
+    result.farmName = plain.farm.name
+    result.farmStatus = plain.farm.status
+  }
+  return result
+}
+
+function serializeCropCategory(category) {
+  if (!category) return null
+  const plain = category.toJSON ? category.toJSON() : category
+  const result = {
+    id: plain.id,
+    name: plain.name,
+    description: plain.description,
+    sort: Number(plain.sort || 0),
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+  if (plain.cropCount !== undefined) {
+    result.cropCount = Number(plain.cropCount || 0)
+  }
+  return result
+}
+
+function serializeCrop(crop) {
+  if (!crop) return null
+  const plain = crop.toJSON ? crop.toJSON() : crop
+  return {
+    id: plain.id,
+    categoryId: plain.categoryId,
+    categoryName: plain.category?.name || null,
+    name: plain.name,
+    variety: plain.variety,
+    growthCycleDays: numberOrNull(plain.growthCycleDays),
+    suitableTempMin: numberOrNull(plain.suitableTempMin),
+    suitableTempMax: numberOrNull(plain.suitableTempMax),
+    suitableHumidityMin: numberOrNull(plain.suitableHumidityMin),
+    suitableHumidityMax: numberOrNull(plain.suitableHumidityMax),
+    suitableLightMin: numberOrNull(plain.suitableLightMin),
+    suitableLightMax: numberOrNull(plain.suitableLightMax),
+    requirements: plain.requirements,
+    status: plain.status,
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+}
+
 module.exports = {
   serializeRole,
   serializeUser,
   serializeSession,
+  serializeFarm,
+  serializeFarmArea,
+  serializeCropCategory,
+  serializeCrop,
 }

@@ -42,6 +42,24 @@ const router = createRouter({
           },
         },
         {
+          path: 'farms',
+          name: 'UserFarms',
+          component: () => import('@/views/user/farm/FarmIndex.vue'),
+          meta: {
+            title: '农场管理',
+            permission: 'user:farms',
+          },
+        },
+        {
+          path: 'crops',
+          name: 'UserCrops',
+          component: () => import('@/views/user/crop/CropIndex.vue'),
+          meta: {
+            title: '农作物管理',
+            permission: 'user:crops',
+          },
+        },
+        {
           path: 'profile',
           name: 'UserProfile',
           component: () => import('@/views/user/profile/ProfileIndex.vue'),
@@ -66,6 +84,24 @@ const router = createRouter({
           meta: {
             title: '系统首页',
             permission: 'admin:dashboard',
+          },
+        },
+        {
+          path: 'farms',
+          name: 'AdminFarms',
+          component: () => import('@/views/admin/farm/FarmIndex.vue'),
+          meta: {
+            title: '农场与区域管理',
+            permission: 'admin:farms',
+          },
+        },
+        {
+          path: 'crops',
+          name: 'AdminCrops',
+          component: () => import('@/views/admin/crop/CropIndex.vue'),
+          meta: {
+            title: '农作物档案管理',
+            permission: 'admin:crops',
           },
         },
         {

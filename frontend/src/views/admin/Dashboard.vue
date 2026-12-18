@@ -5,13 +5,47 @@
         <p class="eyebrow">管理端 · 系统首页</p>
         <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
         <p class="banner-text">
-          欢迎进入系统管理控制台。当前已开放账号认证、用户管理与角色权限配置，其他管理模块将按概要设计逐步接入。
+          欢迎进入系统管理控制台。当前已开放账号认证、用户与角色权限、农场与区域、作物档案管理，其他管理模块将按概要设计逐步接入。
         </p>
       </div>
       <div class="banner-badge">系统管理员</div>
     </section>
 
     <el-row :gutter="18" class="entry-row">
+      <el-col v-if="authStore.can('admin:farms')" :xs="24" :md="12">
+        <el-card shadow="never" class="entry-card">
+          <div class="entry-content">
+            <div class="entry-icon farms-icon">
+              <el-icon :size="24"><MapLocation /></el-icon>
+            </div>
+            <div>
+              <h3>农场与区域管理</h3>
+              <p>维护农场档案，并按农场管理区域/地块信息。</p>
+              <el-button type="primary" link @click="router.push('/admin/farms')">
+                进入农场与区域管理
+                <el-icon><ArrowRight /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col v-if="authStore.can('admin:crops')" :xs="24" :md="12">
+        <el-card shadow="never" class="entry-card">
+          <div class="entry-content">
+            <div class="entry-icon crops-icon">
+              <el-icon :size="24"><Grape /></el-icon>
+            </div>
+            <div>
+              <h3>农作物档案管理</h3>
+              <p>维护作物分类、品种与适种条件、种植要求。</p>
+              <el-button type="primary" link @click="router.push('/admin/crops')">
+                进入农作物档案管理
+                <el-icon><ArrowRight /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
       <el-col v-if="authStore.can('admin:users')" :xs="24" :md="12">
         <el-card shadow="never" class="entry-card">
           <div class="entry-content">
@@ -77,7 +111,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, Lock, UserFilled } from '@element-plus/icons-vue'
+import { ArrowRight, Grape, Lock, MapLocation, UserFilled } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 
@@ -178,6 +212,16 @@ const roleText = computed(() => {
 .users-icon {
   color: #2f7d4f;
   background: #e7f4eb;
+}
+
+.farms-icon {
+  color: #2f7d4f;
+  background: #e7f4eb;
+}
+
+.crops-icon {
+  color: #66752a;
+  background: #f1f5df;
 }
 
 .roles-icon {

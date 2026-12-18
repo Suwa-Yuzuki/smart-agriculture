@@ -18,3 +18,12 @@ export function formatDateTimeShort(value) {
     hour12: false,
   })
 }
+
+export function formatRange(min, max, unit = '') {
+  const hasMin = min !== null && min !== undefined && min !== ''
+  const hasMax = max !== null && max !== undefined && max !== ''
+  if (!hasMin && !hasMax) return '未填写'
+  if (hasMin && !hasMax) return `≥ ${Number(min)}${unit}`
+  if (!hasMin && hasMax) return `≤ ${Number(max)}${unit}`
+  return `${Number(min)} ~ ${Number(max)}${unit}`
+}

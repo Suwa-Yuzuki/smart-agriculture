@@ -5,6 +5,10 @@ const systemRoutes = require('./system')
 const userRoutes = require('./users')
 const roleRoutes = require('./roles')
 const permissionRoutes = require('./permissions')
+const farmRoutes = require('./farms')
+const farmAreaRoutes = require('./farmAreas')
+const cropCategoryRoutes = require('./cropCategories')
+const cropRoutes = require('./crops')
 
 const router = express.Router()
 
@@ -13,5 +17,9 @@ router.use('/system', systemRoutes)
 router.use('/users', userRoutes)
 router.use('/roles', roleRoutes)
 router.use('/permissions', permissionRoutes)
+router.use('/farms', farmRoutes)
+router.use('/farm-areas', farmAreaRoutes)
+router.use('/crop-categories', cropCategoryRoutes)
+router.use('/crops', cropRoutes)
 
 module.exports = router

@@ -19,6 +19,7 @@ const sequelize = new Sequelize(
     },
     dialectOptions: {
       charset: 'utf8mb4',
+      decimalNumbers: true,
     },
     pool: {
       max: 10,

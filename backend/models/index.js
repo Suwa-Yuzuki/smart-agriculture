@@ -8,6 +8,10 @@ const UserRole = require('./UserRole')(sequelize, DataTypes)
 const RolePermission = require('./RolePermission')(sequelize, DataTypes)
 const SystemConfig = require('./SystemConfig')(sequelize, DataTypes)
 const OperationLog = require('./OperationLog')(sequelize, DataTypes)
+const Farm = require('./Farm')(sequelize, DataTypes)
+const FarmArea = require('./FarmArea')(sequelize, DataTypes)
+const CropCategory = require('./CropCategory')(sequelize, DataTypes)
+const Crop = require('./Crop')(sequelize, DataTypes)
 
 User.belongsToMany(Role, {
   through: UserRole,
@@ -40,6 +44,12 @@ User.hasMany(OperationLog, { foreignKey: 'userId', as: 'operationLogs' })
 SystemConfig.belongsTo(User, { foreignKey: 'updatedBy', as: 'updater' })
 User.hasMany(SystemConfig, { foreignKey: 'updatedBy', as: 'updatedConfigs' })
 
+Farm.hasMany(FarmArea, { foreignKey: 'farmId', as: 'areas' })
+FarmArea.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+
+CropCategory.hasMany(Crop, { foreignKey: 'categoryId', as: 'crops' })
+Crop.belongsTo(CropCategory, { foreignKey: 'categoryId', as: 'category' })
+
 module.exports = {
   sequelize,
   User,
@@ -49,4 +59,8 @@ module.exports = {
   RolePermission,
   SystemConfig,
   OperationLog,
+  Farm,
+  FarmArea,
+  CropCategory,
+  Crop,
 }

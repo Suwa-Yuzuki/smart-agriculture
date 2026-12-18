@@ -5,7 +5,7 @@
         <p class="eyebrow">用户端 · 首页概览</p>
         <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
         <p class="banner-text">
-          欢迎使用智慧农业信息管理平台。当前已开放账号认证与个人中心，生产数据概览将随业务模块逐步接入。
+          欢迎使用智慧农业信息管理平台。当前已开放账号认证、农场与区域、作物档案，生产数据概览将随业务模块逐步接入。
         </p>
       </div>
       <div class="banner-badge">用户端</div>
@@ -63,10 +63,26 @@
             >前往个人中心</el-button
           >
         </div>
+        <el-divider v-if="authStore.can('user:farms')" />
+        <div v-if="authStore.can('user:farms')" class="guide-item">
+          <strong>查看农场与区域</strong>
+          <span>按农场展开查看区域/地块、面积与启停状态。</span>
+          <el-button type="primary" link @click="router.push('/user/farms')">
+            前往农场管理
+          </el-button>
+        </div>
+        <el-divider v-if="authStore.can('user:crops')" />
+        <div v-if="authStore.can('user:crops')" class="guide-item">
+          <strong>查看作物档案</strong>
+          <span>按分类查看作物、适种条件与种植要求。</span>
+          <el-button type="primary" link @click="router.push('/user/crops')">
+            前往农作物管理
+          </el-button>
+        </div>
         <el-divider />
         <div class="guide-item">
-          <strong>关注业务模块</strong>
-          <span>农场、作物、种植批次、环境监测、预警等业务页面将按概要设计继续实现。</span>
+          <strong>更多业务模块</strong>
+          <span>种植批次、环境监测、预警等业务页面将按概要设计继续实现。</span>
         </div>
       </div>
     </el-card>

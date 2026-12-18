@@ -60,8 +60,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
+  Grape,
   House,
   Lock,
+  MapLocation,
   Menu as MenuIcon,
   Odometer,
   Sunny,
@@ -92,6 +94,8 @@ const authStore = useAuthStore()
 const iconComponents = {
   House,
   Lock,
+  MapLocation,
+  Grape,
   Odometer,
   User,
   UserFilled,
