@@ -44,8 +44,62 @@ function parseDateTime(value, { endOfDay = false } = {}) {
   return new Date(hasTimeZone ? normalized : `${normalized}+08:00`)
 }
 
+function parseOffsetMinutes(offset = '+08:00') {
+  const match = /^([+-])(\d{2}):(\d{2})$/.exec(offset)
+  if (!match) return 480
+  const minutes = Number(match[2]) * 60 + Number(match[3])
+  return match[1] === '-' ? -minutes : minutes
+}
+
+function toZonedIsoString(value, offset = '+08:00') {
+  if (value === null || value === undefined) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  const shifted = new Date(date.getTime() + parseOffsetMinutes(offset) * 60 * 1000)
+  const pad = (number) => String(number).padStart(2, '0')
+  return (
+    `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(
+      shifted.getUTCDate(),
+    )}T${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(
+      shifted.getUTCSeconds(),
+    )}${offset}`
+  )
+}
+
+function getTimePartsInTimeZone(date = new Date(), timeZone = 'Asia/Shanghai') {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return {
+    hour: Number(values.hour),
+    minute: Number(values.minute),
+    second: Number(values.second),
+  }
+}
+
+function toDatabaseDateTime(value) {
+  if (value === null || value === undefined) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  const shifted = new Date(date.getTime() + parseOffsetMinutes('+08:00') * 60 * 1000)
+  const pad = (number, length = 2) => String(number).padStart(length, '0')
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(
+    shifted.getUTCDate(),
+  )} ${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(
+    shifted.getUTCSeconds(),
+  )}.${pad(shifted.getUTCMilliseconds(), 3)}`
+}
+
 module.exports = {
   getDateKeyInTimeZone,
   isDateTimeString,
   parseDateTime,
+  toZonedIsoString,
+  getTimePartsInTimeZone,
+  toDatabaseDateTime,
 }

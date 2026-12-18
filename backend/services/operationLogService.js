@@ -1,4 +1,8 @@
+const { Op } = require('sequelize')
 const { OperationLog } = require('../models')
+const { parsePagination } = require('../utils/pagination')
+const { parseOptionalTimeRange } = require('../utils/timeRange')
+const { serializeOperationLog } = require('../utils/serializers')
 
 async function log({
   userId = null,
@@ -38,7 +42,38 @@ function logRequest(req, fields) {
   })
 }
 
+async function listLogs(query = {}) {
+  const { page, pageSize, offset, limit } = parsePagination(query)
+  const where = {}
+  if (query.username) where.username = { [Op.like]: `%${query.username}%` }
+  if (query.module) where.module = query.module
+  if (query.action) where.action = query.action
+  if (query.result) where.result = query.result
+  const { start, end } = parseOptionalTimeRange(query)
+  if (start || end) {
+    where.createdAt = {}
+    if (start) where.createdAt[Op.gte] = start
+    if (end) where.createdAt[Op.lt] = end
+  }
+  const result = await OperationLog.findAndCountAll({
+    where,
+    limit,
+    offset,
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'DESC'],
+    ],
+  })
+  return {
+    list: result.rows.map(serializeOperationLog),
+    total: result.count,
+    page,
+    pageSize,
+  }
+}
+
 module.exports = {
   log,
   logRequest,
+  listLogs,
 }

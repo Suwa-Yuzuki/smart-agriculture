@@ -1,3 +1,6 @@
+const { toZonedIsoString } = require('./datetime')
+const { METRIC_UNITS } = require('./metrics')
+
 function serializeRole(role) {
   if (!role) return null
   const plain = role.toJSON ? role.toJSON() : role
@@ -232,6 +235,141 @@ function serializeHarvestRecord(record) {
   }
 }
 
+function serializeEnvironmentData(data) {
+  if (!data) return null
+  const plain = data.toJSON ? data.toJSON() : data
+  return {
+    id: plain.id,
+    deviceId: plain.deviceId,
+    deviceNo: plain.device?.deviceNo || null,
+    deviceName: plain.device?.name || null,
+    farmId: plain.farmId,
+    farmName: plain.farm?.name || null,
+    areaId: plain.areaId,
+    areaName: plain.farmArea?.name || null,
+    metric: plain.metric,
+    value: numberOrNull(plain.value),
+    unit: METRIC_UNITS[plain.metric] || '',
+    collectTime: toZonedIsoString(plain.collectTime),
+    simulated: true,
+  }
+}
+
+function serializeDevice(device, latestData = null) {
+  if (!device) return null
+  const plain = device.toJSON ? device.toJSON() : device
+  return {
+    id: plain.id,
+    deviceNo: plain.deviceNo,
+    name: plain.name,
+    type: plain.type,
+    unit: METRIC_UNITS[plain.type] || '',
+    farmId: plain.farmId,
+    farmName: plain.farm?.name || null,
+    areaId: plain.areaId,
+    areaName: plain.farmArea?.name || null,
+    status: plain.status,
+    remark: plain.remark,
+    latestData: latestData
+      ? {
+          id: latestData.id,
+          metric: latestData.metric,
+          value: numberOrNull(latestData.value),
+          unit: METRIC_UNITS[latestData.metric] || '',
+          collectTime: toZonedIsoString(latestData.collectTime),
+          simulated: true,
+        }
+      : null,
+    createdAt: toZonedIsoString(plain.createdAt),
+    updatedAt: toZonedIsoString(plain.updatedAt),
+  }
+}
+
+function serializeEnvironmentThreshold(threshold) {
+  if (!threshold) return null
+  const plain = threshold.toJSON ? threshold.toJSON() : threshold
+  return {
+    id: plain.id,
+    farmId: plain.farmId,
+    farmName: plain.farm?.name || null,
+    areaId: plain.areaId,
+    areaName: plain.farmArea?.name || null,
+    metric: plain.metric,
+    unit: METRIC_UNITS[plain.metric] || '',
+    lowerLimit: numberOrNull(plain.lowerLimit),
+    upperLimit: numberOrNull(plain.upperLimit),
+    enabled: Boolean(plain.enabled),
+    remark: plain.remark,
+    createdBy: plain.createdBy,
+    createdAt: toZonedIsoString(plain.createdAt),
+    updatedAt: toZonedIsoString(plain.updatedAt),
+  }
+}
+
+function serializeWarningRecord(warning) {
+  if (!warning) return null
+  const plain = warning.toJSON ? warning.toJSON() : warning
+  const sourceData = plain.sourceData
+    ? {
+        id: plain.sourceData.id,
+        metric: plain.sourceData.metric,
+        value: numberOrNull(plain.sourceData.value),
+        collectTime: toZonedIsoString(plain.sourceData.collectTime),
+      }
+    : null
+  return {
+    id: plain.id,
+    farmId: plain.farmId,
+    farmName: plain.farm?.name || null,
+    areaId: plain.areaId,
+    areaName: plain.farmArea?.name || null,
+    deviceId: plain.deviceId,
+    deviceNo: plain.device?.deviceNo || null,
+    deviceName: plain.device?.name || null,
+    deviceFarmName: plain.device?.farm?.name || null,
+    deviceAreaName: plain.device?.farmArea?.name || null,
+    envDataId: plain.envDataId,
+    thresholdId: plain.thresholdId,
+    metric: plain.metric,
+    unit: METRIC_UNITS[plain.metric] || '',
+    direction: plain.direction,
+    triggerValue: numberOrNull(plain.triggerValue),
+    latestValue: numberOrNull(plain.latestValue),
+    lowerLimitSnapshot: numberOrNull(plain.lowerLimitSnapshot),
+    upperLimitSnapshot: numberOrNull(plain.upperLimitSnapshot),
+    triggeredAt: toZonedIsoString(plain.triggeredAt),
+    latestTriggeredAt: toZonedIsoString(plain.latestTriggeredAt),
+    triggerCount: Number(plain.triggerCount || 0),
+    status: plain.status,
+    handledBy: plain.handledBy,
+    handledByName:
+      plain.handler?.realName || plain.handler?.username || null,
+    handledAt: toZonedIsoString(plain.handledAt),
+    handleNote: plain.handleNote,
+    sourceData,
+    createdAt: toZonedIsoString(plain.createdAt),
+    updatedAt: toZonedIsoString(plain.updatedAt),
+  }
+}
+
+function serializeOperationLog(log) {
+  if (!log) return null
+  const plain = log.toJSON ? log.toJSON() : log
+  return {
+    id: plain.id,
+    userId: plain.userId,
+    username: plain.username,
+    module: plain.module,
+    action: plain.action,
+    targetType: plain.targetType,
+    targetId: plain.targetId,
+    detail: plain.detail,
+    result: plain.result,
+    ip: plain.ip,
+    createdAt: toZonedIsoString(plain.createdAt),
+  }
+}
+
 module.exports = {
   serializeRole,
   serializeUser,
@@ -244,4 +382,9 @@ module.exports = {
   serializePlantingBatch,
   serializeFarmingRecord,
   serializeHarvestRecord,
+  serializeEnvironmentData,
+  serializeDevice,
+  serializeEnvironmentThreshold,
+  serializeWarningRecord,
+  serializeOperationLog,
 }

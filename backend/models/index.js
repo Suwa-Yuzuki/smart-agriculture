@@ -16,6 +16,10 @@ const PlantingPlan = require('./PlantingPlan')(sequelize, DataTypes)
 const PlantingBatch = require('./PlantingBatch')(sequelize, DataTypes)
 const FarmingRecord = require('./FarmingRecord')(sequelize, DataTypes)
 const HarvestRecord = require('./HarvestRecord')(sequelize, DataTypes)
+const Device = require('./Device')(sequelize, DataTypes)
+const EnvironmentThreshold = require('./EnvironmentThreshold')(sequelize, DataTypes)
+const EnvironmentData = require('./EnvironmentData')(sequelize, DataTypes)
+const WarningRecord = require('./WarningRecord')(sequelize, DataTypes)
 
 User.belongsToMany(Role, {
   through: UserRole,
@@ -67,6 +71,33 @@ PlantingBatch.hasMany(HarvestRecord, { foreignKey: 'batchId', as: 'harvestRecord
 FarmingRecord.belongsTo(PlantingBatch, { foreignKey: 'batchId', as: 'batch' })
 HarvestRecord.belongsTo(PlantingBatch, { foreignKey: 'batchId', as: 'batch' })
 
+Device.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+Device.belongsTo(FarmArea, { foreignKey: 'areaId', as: 'farmArea' })
+Device.hasMany(EnvironmentData, { foreignKey: 'deviceId', as: 'samples' })
+Device.hasMany(WarningRecord, { foreignKey: 'deviceId', as: 'warnings' })
+
+EnvironmentThreshold.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+EnvironmentThreshold.belongsTo(FarmArea, { foreignKey: 'areaId', as: 'farmArea' })
+EnvironmentThreshold.belongsTo(User, { foreignKey: 'createdBy', as: 'creator' })
+
+EnvironmentData.belongsTo(Device, { foreignKey: 'deviceId', as: 'device' })
+EnvironmentData.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+EnvironmentData.belongsTo(FarmArea, { foreignKey: 'areaId', as: 'farmArea' })
+EnvironmentData.hasMany(WarningRecord, { foreignKey: 'envDataId', as: 'warnings' })
+
+WarningRecord.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+WarningRecord.belongsTo(FarmArea, { foreignKey: 'areaId', as: 'farmArea' })
+WarningRecord.belongsTo(Device, { foreignKey: 'deviceId', as: 'device' })
+WarningRecord.belongsTo(EnvironmentData, {
+  foreignKey: 'envDataId',
+  as: 'sourceData',
+})
+WarningRecord.belongsTo(EnvironmentThreshold, {
+  foreignKey: 'thresholdId',
+  as: 'threshold',
+})
+WarningRecord.belongsTo(User, { foreignKey: 'handledBy', as: 'handler' })
+
 module.exports = {
   sequelize,
   User,
@@ -84,4 +115,8 @@ module.exports = {
   PlantingBatch,
   FarmingRecord,
   HarvestRecord,
+  Device,
+  EnvironmentThreshold,
+  EnvironmentData,
+  WarningRecord,
 }
