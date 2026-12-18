@@ -14,8 +14,9 @@
 smart-agriculture/
 ├── frontend/          # Vue 3 前端工程（已初始化，业务页面待实现）
 ├── backend/           # Express 后端工程（已初始化，目前提供健康检查接口）
+├── database/          # 数据库执行脚本（与设计资料中的 SQL 保持同步）
 ├── docs/              # 需求规格说明书与需求阶段图集
-├── design/            # 概要设计文档、SQL、设计图
+├── design/            # 概要设计资料（文档、SQL、设计图，保持原样保留）
 ├── .vscode/           # 推荐的扩展与编辑器设置
 ├── .gitignore
 └── README.md
@@ -24,6 +25,7 @@ smart-agriculture/
 ## 当前状态
 
 - 已完成需求规格说明书与概要设计说明书（含功能设计、数据库设计、流程图、接口概览）。
+- 项目目录已按需求规格说明书附录 A 整理，主目录迁入 `smart-agriculture/`，并保留 `design/` 设计资料。
 - 数据库初始化脚本已导入，19 张表、权限、角色、管理员和系统配置与设计一致。
 - 前端与后端工程已初始化并安装依赖；前端可通过构建，后端健康检查可正常连接数据库。
 - 认证、RBAC、业务 CRUD、环境模拟任务、预警引擎、Socket.IO 推送、统计页面等业务功能尚未实现，下一步按概要设计逐步开发。
@@ -35,7 +37,7 @@ smart-agriculture/
 环境要求：MySQL 8.0 及以上、Node.js 18 LTS 及以上。请在空数据库或已确认可重建的环境中导入：
 
 ```powershell
-mysql -u root -p --default-character-set=utf8mb4 < design/database/smart_agriculture.sql
+mysql -u root -p --default-character-set=utf8mb4 < database/smart_agriculture.sql
 ```
 
 脚本会创建数据库结构、内置角色、权限、初始管理员和三项系统配置。初始管理员登录名为 `admin`，初始密码为 `Admin@123456`，首次登录必须修改密码。
@@ -78,7 +80,7 @@ npm run lint
 
 - 需求规格说明书：[docs/智慧农业信息管理平台-需求规格说明书-v1.0.md](docs/智慧农业信息管理平台-需求规格说明书-v1.0.md)
 - 概要设计说明书：[design/智慧农业信息管理平台-概要设计说明书-v1.0.docx](design/智慧农业信息管理平台-概要设计说明书-v1.0.docx)（同时提供 Markdown 源稿）
-- 数据库初始化脚本：[design/database/smart_agriculture.sql](design/database/smart_agriculture.sql)
+- 数据库初始化脚本：[database/smart_agriculture.sql](database/smart_agriculture.sql)（与 [design/database/smart_agriculture.sql](design/database/smart_agriculture.sql) 保持一致）
 - 设计图与交付物索引：[design/README.md](design/README.md)
 
 ## 开发约定
