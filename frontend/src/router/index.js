@@ -60,6 +60,15 @@ const router = createRouter({
           },
         },
         {
+          path: 'planting',
+          name: 'UserPlanting',
+          component: () => import('@/views/user/planting/PlantingIndex.vue'),
+          meta: {
+            title: '种植管理',
+            permission: 'user:planting',
+          },
+        },
+        {
           path: 'profile',
           name: 'UserProfile',
           component: () => import('@/views/user/profile/ProfileIndex.vue'),
@@ -102,6 +111,15 @@ const router = createRouter({
           meta: {
             title: '农作物档案管理',
             permission: 'admin:crops',
+          },
+        },
+        {
+          path: 'batches',
+          name: 'AdminBatches',
+          component: () => import('@/views/admin/planting/BatchIndex.vue'),
+          meta: {
+            title: '种植批次管理',
+            permission: 'admin:batches',
           },
         },
         {

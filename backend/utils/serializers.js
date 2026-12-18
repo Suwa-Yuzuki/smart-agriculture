@@ -129,6 +129,63 @@ function serializeCrop(crop) {
   }
 }
 
+function serializePlantingPlan(plan) {
+  if (!plan) return null
+  const plain = plan.toJSON ? plan.toJSON() : plan
+  return {
+    id: plain.id,
+    name: plain.name,
+    cropId: plain.cropId,
+    cropName: plain.crop?.name || null,
+    farmId: plain.farmId,
+    farmName: plain.farm?.name || null,
+    areaId: plain.areaId,
+    areaName: plain.farmArea?.name || null,
+    plannedArea: numberOrNull(plain.plannedArea),
+    startDate: plain.startDate,
+    endDate: plain.endDate,
+    managerName: plain.managerName,
+    status: plain.status,
+    remark: plain.remark,
+    createdBy: plain.createdBy,
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+}
+
+function serializePlantingBatch(batch) {
+  if (!batch) return null
+  const plain = batch.toJSON ? batch.toJSON() : batch
+  return {
+    id: plain.id,
+    batchNo: plain.batchNo,
+    name: plain.name,
+    cropId: plain.cropId,
+    cropName: plain.crop?.name || null,
+    farmId: plain.farmId,
+    farmName: plain.farm?.name || null,
+    areaId: plain.areaId,
+    areaName: plain.farmArea?.name || null,
+    plantingDate: plain.plantingDate,
+    area: numberOrNull(plain.area),
+    expectedHarvestDate: plain.expectedHarvestDate,
+    status: plain.status,
+    managerName: plain.managerName,
+    remark: plain.remark,
+    createdBy: plain.createdBy,
+    farmingRecordCount: Number(plain.farmingRecordCount || 0),
+    harvestRecordCount: Number(plain.harvestRecordCount || 0),
+    harvestAreaTotal: Number(plain.harvestAreaTotal || 0),
+    harvestYieldTotal: Number(plain.harvestYieldTotal || 0),
+    averageYield:
+      plain.averageYield === null || plain.averageYield === undefined
+        ? null
+        : Number(plain.averageYield),
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+}
+
 module.exports = {
   serializeRole,
   serializeUser,
@@ -137,4 +194,6 @@ module.exports = {
   serializeFarmArea,
   serializeCropCategory,
   serializeCrop,
+  serializePlantingPlan,
+  serializePlantingBatch,
 }

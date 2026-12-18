@@ -18,6 +18,12 @@ export const userMenuItems = [
     permission: 'user:crops',
   },
   {
+    path: '/user/planting',
+    title: '种植管理',
+    icon: 'Calendar',
+    permission: 'user:planting',
+  },
+  {
     path: '/user/profile',
     title: '个人中心',
     icon: 'User',
@@ -43,6 +49,12 @@ export const adminMenuItems = [
     title: '农作物档案管理',
     icon: 'Grape',
     permission: 'admin:crops',
+  },
+  {
+    path: '/admin/batches',
+    title: '种植批次管理',
+    icon: 'Calendar',
+    permission: 'admin:batches',
   },
   {
     path: '/admin/users',

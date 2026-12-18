@@ -12,6 +12,10 @@ const Farm = require('./Farm')(sequelize, DataTypes)
 const FarmArea = require('./FarmArea')(sequelize, DataTypes)
 const CropCategory = require('./CropCategory')(sequelize, DataTypes)
 const Crop = require('./Crop')(sequelize, DataTypes)
+const PlantingPlan = require('./PlantingPlan')(sequelize, DataTypes)
+const PlantingBatch = require('./PlantingBatch')(sequelize, DataTypes)
+const FarmingRecord = require('./FarmingRecord')(sequelize, DataTypes)
+const HarvestRecord = require('./HarvestRecord')(sequelize, DataTypes)
 
 User.belongsToMany(Role, {
   through: UserRole,
@@ -50,6 +54,19 @@ FarmArea.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
 CropCategory.hasMany(Crop, { foreignKey: 'categoryId', as: 'crops' })
 Crop.belongsTo(CropCategory, { foreignKey: 'categoryId', as: 'category' })
 
+PlantingPlan.belongsTo(Crop, { foreignKey: 'cropId', as: 'crop' })
+PlantingPlan.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+PlantingPlan.belongsTo(FarmArea, { foreignKey: 'areaId', as: 'farmArea' })
+
+PlantingBatch.belongsTo(Crop, { foreignKey: 'cropId', as: 'crop' })
+PlantingBatch.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
+PlantingBatch.belongsTo(FarmArea, { foreignKey: 'areaId', as: 'farmArea' })
+PlantingBatch.hasMany(FarmingRecord, { foreignKey: 'batchId', as: 'farmingRecords' })
+PlantingBatch.hasMany(HarvestRecord, { foreignKey: 'batchId', as: 'harvestRecords' })
+
+FarmingRecord.belongsTo(PlantingBatch, { foreignKey: 'batchId', as: 'batch' })
+HarvestRecord.belongsTo(PlantingBatch, { foreignKey: 'batchId', as: 'batch' })
+
 module.exports = {
   sequelize,
   User,
@@ -63,4 +80,8 @@ module.exports = {
   FarmArea,
   CropCategory,
   Crop,
+  PlantingPlan,
+  PlantingBatch,
+  FarmingRecord,
+  HarvestRecord,
 }

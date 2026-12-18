@@ -5,7 +5,7 @@
         <p class="eyebrow">管理端 · 系统首页</p>
         <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
         <p class="banner-text">
-          欢迎进入系统管理控制台。当前已开放账号认证、用户与角色权限、农场与区域、作物档案管理，其他管理模块将按概要设计逐步接入。
+          欢迎进入系统管理控制台。当前已开放账号认证、用户与角色权限、农场与区域、作物档案、种植计划与批次管理，其他管理模块将按概要设计逐步接入。
         </p>
       </div>
       <div class="banner-badge">系统管理员</div>
@@ -40,6 +40,23 @@
               <p>维护作物分类、品种与适种条件、种植要求。</p>
               <el-button type="primary" link @click="router.push('/admin/crops')">
                 进入农作物档案管理
+                <el-icon><ArrowRight /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col v-if="authStore.can('admin:batches')" :xs="24" :md="12">
+        <el-card shadow="never" class="entry-card">
+          <div class="entry-content">
+            <div class="entry-icon batches-icon">
+              <el-icon :size="24"><Calendar /></el-icon>
+            </div>
+            <div>
+              <h3>种植批次管理</h3>
+              <p>维护种植批次、跟踪批次状态并查看全过程追溯。</p>
+              <el-button type="primary" link @click="router.push('/admin/batches')">
+                进入种植批次管理
                 <el-icon><ArrowRight /></el-icon>
               </el-button>
             </div>
@@ -111,7 +128,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, Grape, Lock, MapLocation, UserFilled } from '@element-plus/icons-vue'
+import { ArrowRight, Calendar, Grape, Lock, MapLocation, UserFilled } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 
@@ -222,6 +239,11 @@ const roleText = computed(() => {
 .crops-icon {
   color: #66752a;
   background: #f1f5df;
+}
+
+.batches-icon {
+  color: #3e6a7c;
+  background: #e8f2f6;
 }
 
 .roles-icon {

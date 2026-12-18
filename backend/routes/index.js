@@ -9,6 +9,8 @@ const farmRoutes = require('./farms')
 const farmAreaRoutes = require('./farmAreas')
 const cropCategoryRoutes = require('./cropCategories')
 const cropRoutes = require('./crops')
+const plantingPlanRoutes = require('./plantingPlans')
+const plantingBatchRoutes = require('./plantingBatches')
 
 const router = express.Router()
 
@@ -21,5 +23,7 @@ router.use('/farms', farmRoutes)
 router.use('/farm-areas', farmAreaRoutes)
 router.use('/crop-categories', cropCategoryRoutes)
 router.use('/crops', cropRoutes)
+router.use('/planting-plans', plantingPlanRoutes)
+router.use('/planting-batches', plantingBatchRoutes)
 
 module.exports = router

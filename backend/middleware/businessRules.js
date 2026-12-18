@@ -1,9 +1,12 @@
 const { body, query } = require('express-validator')
+const { isDateOnlyString } = require('../utils/validators')
 
 const FARM_AREA_MAX = 9999999999.99
 const TEMP_MIN = -999.99
 const TEMP_MAX = 999.99
 const LIGHT_MAX = 99999999.99
+const PLAN_STATUSES = ['planned', 'in_progress', 'completed', 'cancelled']
+const BATCH_STATUSES = ['planned', 'growing', 'harvested', 'closed']
 
 function requiredStringField(field, label, maxLength) {
   return body(field)
@@ -284,6 +287,155 @@ function cropListQueryRules() {
   ]
 }
 
+function requiredDateField(field, label) {
+  return body(field)
+    .isString()
+    .withMessage(`${label}格式不正确`)
+    .bail()
+    .custom(isDateOnlyString)
+    .withMessage(`${label}格式不正确`)
+}
+
+function optionalDateField(field, label) {
+  return body(field)
+    .optional({ values: 'falsy' })
+    .isString()
+    .withMessage(`${label}格式不正确`)
+    .bail()
+    .custom(isDateOnlyString)
+    .withMessage(`${label}格式不正确`)
+}
+
+function optionalEnumField(field, values, label) {
+  return body(field).optional().isIn(values).withMessage(`${label}值不正确`)
+}
+
+function optionalQueryIdRule(field, label) {
+  return query(field)
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage(`${label}格式不正确`)
+    .toInt()
+}
+
+function optionalQueryEnumRule(field, values, label) {
+  return query(field).optional().isIn(values).withMessage(`${label}值不正确`)
+}
+
+function optionalQueryDateRule(field, label) {
+  return query(field)
+    .optional()
+    .isString()
+    .withMessage(`${label}格式不正确`)
+    .bail()
+    .custom(isDateOnlyString)
+    .withMessage(`${label}格式不正确`)
+}
+
+function plantingPlanCreateRules() {
+  return [
+    requiredStringField('name', '计划名称', 100),
+    requiredIntegerField('cropId', '作物', { min: 1 }),
+    requiredIntegerField('farmId', '农场', { min: 1 }),
+    optionalIntegerField('areaId', '区域', { min: 1 }),
+    requiredDecimalField(
+      'plannedArea',
+      '计划面积',
+      { gt: 0, max: FARM_AREA_MAX },
+      '计划面积必须大于 0，且不超过 9999999999.99',
+    ),
+    requiredDateField('startDate', '计划开始日期'),
+    requiredDateField('endDate', '计划结束日期'),
+    nullableStringField('managerName', '负责人', 50),
+    optionalEnumField('status', PLAN_STATUSES, '计划状态'),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function plantingPlanUpdateRules() {
+  return [
+    optionalNonEmptyStringField('name', '计划名称', 100),
+    optionalIntegerField('cropId', '作物', { min: 1 }),
+    optionalIntegerField('farmId', '农场', { min: 1 }),
+    optionalIntegerField('areaId', '区域', { min: 1 }),
+    optionalDecimalField(
+      'plannedArea',
+      '计划面积',
+      { gt: 0, max: FARM_AREA_MAX },
+      '计划面积必须大于 0，且不超过 9999999999.99',
+    ),
+    optionalDateField('startDate', '计划开始日期'),
+    optionalDateField('endDate', '计划结束日期'),
+    nullableStringField('managerName', '负责人', 50),
+    optionalEnumField('status', PLAN_STATUSES, '计划状态'),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function plantingBatchCreateRules() {
+  return [
+    nullableStringField('batchNo', '批次编号', 50),
+    requiredStringField('name', '批次名称', 100),
+    requiredIntegerField('cropId', '作物', { min: 1 }),
+    requiredIntegerField('farmId', '农场', { min: 1 }),
+    optionalIntegerField('areaId', '区域', { min: 1 }),
+    requiredDateField('plantingDate', '种植日期'),
+    requiredDecimalField(
+      'area',
+      '种植面积',
+      { gt: 0, max: FARM_AREA_MAX },
+      '种植面积必须大于 0，且不超过 9999999999.99',
+    ),
+    optionalDateField('expectedHarvestDate', '预计采收日期'),
+    optionalEnumField('status', BATCH_STATUSES, '批次状态'),
+    nullableStringField('managerName', '负责人', 50),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function plantingBatchUpdateRules() {
+  return [
+    nullableStringField('batchNo', '批次编号', 50),
+    optionalNonEmptyStringField('name', '批次名称', 100),
+    optionalIntegerField('cropId', '作物', { min: 1 }),
+    optionalIntegerField('farmId', '农场', { min: 1 }),
+    optionalIntegerField('areaId', '区域', { min: 1 }),
+    optionalDateField('plantingDate', '种植日期'),
+    optionalDecimalField(
+      'area',
+      '种植面积',
+      { gt: 0, max: FARM_AREA_MAX },
+      '种植面积必须大于 0，且不超过 9999999999.99',
+    ),
+    optionalDateField('expectedHarvestDate', '预计采收日期'),
+    optionalEnumField('status', BATCH_STATUSES, '批次状态'),
+    nullableStringField('managerName', '负责人', 50),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function plantingPlanListQueryRules() {
+  return [
+    ...paginationQueryRules(),
+    ...keywordQueryRules(),
+    optionalQueryIdRule('cropId', '作物ID'),
+    optionalQueryIdRule('farmId', '农场ID'),
+    optionalQueryEnumRule('status', PLAN_STATUSES, '计划状态'),
+  ]
+}
+
+function plantingBatchListQueryRules() {
+  return [
+    ...paginationQueryRules(),
+    ...keywordQueryRules(),
+    optionalQueryIdRule('cropId', '作物ID'),
+    optionalQueryIdRule('farmId', '农场ID'),
+    optionalQueryEnumRule('status', BATCH_STATUSES, '批次状态'),
+    optionalQueryDateRule('startDate', '种植开始日期'),
+    optionalQueryDateRule('endDate', '种植结束日期'),
+  ]
+}
+
 module.exports = {
   farmCreateRules,
   farmUpdateRules,
@@ -296,4 +448,10 @@ module.exports = {
   farmListQueryRules,
   farmAreaListQueryRules,
   cropListQueryRules,
+  plantingPlanCreateRules,
+  plantingPlanUpdateRules,
+  plantingBatchCreateRules,
+  plantingBatchUpdateRules,
+  plantingPlanListQueryRules,
+  plantingBatchListQueryRules,
 }
