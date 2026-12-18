@@ -49,14 +49,14 @@
         </div>
       </section>
     </div>
-    <p class="auth-copyright">智慧农业信息管理平台 · 专科毕业设计</p>
+    <p class="auth-copyright">{{ platformName }} · 专科毕业设计</p>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { Sunny } from '@element-plus/icons-vue'
-import { getPublicConfig } from '@/api/system'
+import { loadPlatformName, platformName } from '@/utils/platform'
 
 defineProps({
   badge: {
@@ -73,15 +73,8 @@ defineProps({
   },
 })
 
-const platformName = ref('智慧农业信息管理平台')
-
 onMounted(async () => {
-  try {
-    const data = await getPublicConfig()
-    if (data?.platformName) platformName.value = data.platformName
-  } catch {
-    // 公开配置读取失败时保留默认名称，不影响登录页面使用。
-  }
+  await loadPlatformName()
 })
 </script>
 

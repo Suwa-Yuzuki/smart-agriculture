@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { loadPlatformName, platformName } from '@/utils/platform'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -78,6 +79,42 @@ const router = createRouter({
           },
         },
         {
+          path: 'devices',
+          name: 'UserDevices',
+          component: () => import('@/views/user/device/DeviceIndex.vue'),
+          meta: {
+            title: '设备管理',
+            permission: 'user:devices',
+          },
+        },
+        {
+          path: 'environment',
+          name: 'UserEnvironment',
+          component: () => import('@/views/user/environment/EnvironmentIndex.vue'),
+          meta: {
+            title: '环境监测',
+            permission: 'user:env',
+          },
+        },
+        {
+          path: 'warnings',
+          name: 'UserWarnings',
+          component: () => import('@/views/user/warning/WarningIndex.vue'),
+          meta: {
+            title: '预警管理',
+            permission: 'user:warnings',
+          },
+        },
+        {
+          path: 'statistics',
+          name: 'UserStatistics',
+          component: () => import('@/views/user/statistics/StatisticsIndex.vue'),
+          meta: {
+            title: '数据统计',
+            permission: 'user:stats',
+          },
+        },
+        {
           path: 'profile',
           name: 'UserProfile',
           component: () => import('@/views/user/profile/ProfileIndex.vue'),
@@ -141,6 +178,51 @@ const router = createRouter({
           },
         },
         {
+          path: 'devices',
+          name: 'AdminDevices',
+          component: () => import('@/views/admin/device/DeviceIndex.vue'),
+          meta: {
+            title: '模拟设备管理',
+            permission: 'admin:devices',
+          },
+        },
+        {
+          path: 'environment',
+          name: 'AdminEnvironment',
+          component: () => import('@/views/admin/environment/EnvironmentIndex.vue'),
+          meta: {
+            title: '环境监测数据管理',
+            permission: 'admin:env',
+          },
+        },
+        {
+          path: 'thresholds',
+          name: 'AdminThresholds',
+          component: () => import('@/views/admin/threshold/ThresholdIndex.vue'),
+          meta: {
+            title: '环境阈值配置',
+            permission: 'admin:thresholds',
+          },
+        },
+        {
+          path: 'warnings',
+          name: 'AdminWarnings',
+          component: () => import('@/views/admin/warning/WarningIndex.vue'),
+          meta: {
+            title: '智能预警管理',
+            permission: 'admin:warnings',
+          },
+        },
+        {
+          path: 'statistics',
+          name: 'AdminStatistics',
+          component: () => import('@/views/admin/statistics/StatisticsIndex.vue'),
+          meta: {
+            title: '农业数据统计分析',
+            permission: 'admin:stats',
+          },
+        },
+        {
           path: 'users',
           name: 'AdminUsers',
           component: () => import('@/views/admin/system/UserIndex.vue'),
@@ -156,6 +238,24 @@ const router = createRouter({
           meta: {
             title: '角色权限管理',
             permission: 'admin:roles',
+          },
+        },
+        {
+          path: 'system-config',
+          name: 'AdminSystemConfig',
+          component: () => import('@/views/admin/system/ConfigIndex.vue'),
+          meta: {
+            title: '系统基础配置',
+            permission: 'admin:config',
+          },
+        },
+        {
+          path: 'operation-logs',
+          name: 'AdminOperationLogs',
+          component: () => import('@/views/admin/system/LogIndex.vue'),
+          meta: {
+            title: '操作日志',
+            permission: 'admin:logs',
           },
         },
         {
@@ -228,10 +328,18 @@ router.beforeEach(async (to) => {
   return true
 })
 
+let platformLoadStarted = false
+
+function applyDocumentTitle(to) {
+  document.title = to.meta.title ? `${to.meta.title} - ${platformName.value}` : platformName.value
+}
+
 router.afterEach((to) => {
-  document.title = to.meta.title
-    ? `${to.meta.title} - 智慧农业信息管理平台`
-    : '智慧农业信息管理平台'
+  applyDocumentTitle(to)
+  if (!platformLoadStarted) {
+    platformLoadStarted = true
+    loadPlatformName().then(() => applyDocumentTitle(router.currentRoute.value))
+  }
 })
 
 export default router

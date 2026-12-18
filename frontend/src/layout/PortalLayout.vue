@@ -55,24 +55,30 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
+  Bell,
   Calendar,
+  Document,
   Grape,
   House,
   Lock,
   MapLocation,
+  Monitor,
   Menu as MenuIcon,
   Notebook,
   Odometer,
+  Setting,
   Sunny,
+  TrendCharts,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { getSocket } from '@/utils/socket'
 
 const props = defineProps({
   portal: {
@@ -94,13 +100,18 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const iconComponents = {
+  Bell,
   Calendar,
+  Document,
   House,
   Lock,
   MapLocation,
   Grape,
+  Monitor,
   Notebook,
   Odometer,
+  Setting,
+  TrendCharts,
   User,
   UserFilled,
 }
@@ -151,6 +162,10 @@ async function handleCommand(command) {
     await router.replace(props.portal === 'admin' ? '/admin/login' : '/login')
   }
 }
+
+onMounted(() => {
+  getSocket()
+})
 </script>
 
 <style scoped>

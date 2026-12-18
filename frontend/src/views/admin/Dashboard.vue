@@ -5,11 +5,13 @@
         <p class="eyebrow">管理端 · 系统首页</p>
         <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
         <p class="banner-text">
-          欢迎进入系统管理控制台。当前已开放账号认证、用户与角色权限、农场与区域、作物档案、种植计划与批次、农事与采收管理，其他管理模块将按概要设计逐步接入。
+          欢迎进入系统管理控制台。用户与角色权限、农场与区域、作物档案、种植批次、农事与采收、模拟设备、环境监测、阈值预警、统计分析与系统管理已全部接入。
         </p>
       </div>
       <div class="banner-badge">系统管理员</div>
     </section>
+
+    <DashboardOverview mode="admin" />
 
     <el-row :gutter="18" class="entry-row">
       <el-col v-if="authStore.can('admin:farms')" :xs="24" :md="12">
@@ -154,6 +156,7 @@ import {
   Notebook,
   UserFilled,
 } from '@element-plus/icons-vue'
+import DashboardOverview from '@/components/DashboardOverview.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 

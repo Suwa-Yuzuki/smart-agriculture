@@ -30,6 +30,30 @@ export const userMenuItems = [
     permission: 'user:farming',
   },
   {
+    path: '/user/devices',
+    title: '设备管理',
+    icon: 'Monitor',
+    permission: 'user:devices',
+  },
+  {
+    path: '/user/environment',
+    title: '环境监测',
+    icon: 'Sunny',
+    permission: 'user:env',
+  },
+  {
+    path: '/user/warnings',
+    title: '预警管理',
+    icon: 'Bell',
+    permission: 'user:warnings',
+  },
+  {
+    path: '/user/statistics',
+    title: '数据统计',
+    icon: 'TrendCharts',
+    permission: 'user:stats',
+  },
+  {
     path: '/user/profile',
     title: '个人中心',
     icon: 'User',
@@ -69,6 +93,36 @@ export const adminMenuItems = [
     permission: 'admin:farming',
   },
   {
+    path: '/admin/devices',
+    title: '模拟设备管理',
+    icon: 'Monitor',
+    permission: 'admin:devices',
+  },
+  {
+    path: '/admin/environment',
+    title: '环境监测数据管理',
+    icon: 'Sunny',
+    permission: 'admin:env',
+  },
+  {
+    path: '/admin/thresholds',
+    title: '环境阈值配置',
+    icon: 'Odometer',
+    permission: 'admin:thresholds',
+  },
+  {
+    path: '/admin/warnings',
+    title: '智能预警管理',
+    icon: 'Bell',
+    permission: 'admin:warnings',
+  },
+  {
+    path: '/admin/statistics',
+    title: '农业数据统计分析',
+    icon: 'TrendCharts',
+    permission: 'admin:stats',
+  },
+  {
     path: '/admin/users',
     title: '用户管理',
     icon: 'UserFilled',
@@ -79,5 +133,17 @@ export const adminMenuItems = [
     title: '角色权限管理',
     icon: 'Lock',
     permission: 'admin:roles',
+  },
+  {
+    path: '/admin/system-config',
+    title: '系统基础配置',
+    icon: 'Setting',
+    permission: 'admin:config',
+  },
+  {
+    path: '/admin/operation-logs',
+    title: '操作日志',
+    icon: 'Document',
+    permission: 'admin:logs',
   },
 ]

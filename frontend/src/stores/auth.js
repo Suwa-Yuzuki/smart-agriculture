@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import * as authApi from '@/api/auth'
 import { clearStoredAuth, getStoredPortal, getToken, setStoredPortal, setToken } from '@/utils/auth'
+import { disconnectSocket } from '@/utils/socket'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -45,6 +46,7 @@ export const useAuthStore = defineStore('auth', {
       return data
     },
     clearSession() {
+      disconnectSocket()
       this.token = ''
       this.user = null
       this.permissions = []
