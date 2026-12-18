@@ -12,13 +12,17 @@ export const BATCH_STATUS_OPTIONS = [
   { value: 'closed', label: '已关闭', tagType: 'danger' },
 ]
 
-const FARMING_TYPE_LABELS = {
-  sowing: '播种',
-  fertilizing: '施肥',
-  irrigation: '灌溉',
-  weeding: '除草',
-  other: '其他',
-}
+export const FARMING_TYPE_OPTIONS = [
+  { value: 'sowing', label: '播种', tagType: 'success' },
+  { value: 'fertilizing', label: '施肥', tagType: 'warning' },
+  { value: 'irrigation', label: '灌溉', tagType: 'info' },
+  { value: 'weeding', label: '除草', tagType: 'info' },
+  { value: 'other', label: '其他', tagType: 'info' },
+]
+
+const FARMING_TYPE_LABELS = Object.fromEntries(
+  FARMING_TYPE_OPTIONS.map((option) => [option.value, option.label]),
+)
 
 function findOption(options, value) {
   return options.find((option) => option.value === value)
@@ -42,4 +46,12 @@ export function batchStatusTagType(value) {
 
 export function farmingTypeLabel(value) {
   return FARMING_TYPE_LABELS[value] || value || '-'
+}
+
+export function farmingTypeTagType(value) {
+  return FARMING_TYPE_OPTIONS.find((option) => option.value === value)?.tagType || 'info'
+}
+
+export function plantingBatchOptionLabel(batch) {
+  return `${batch.batchNo} · ${batch.name}`
 }

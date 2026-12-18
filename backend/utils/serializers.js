@@ -186,6 +186,52 @@ function serializePlantingBatch(batch) {
   }
 }
 
+function serializeFarmingRecord(record) {
+  if (!record) return null
+  const plain = record.toJSON ? record.toJSON() : record
+  return {
+    id: plain.id,
+    batchId: plain.batchId,
+    batchNo: plain.batch?.batchNo || null,
+    batchName: plain.batch?.name || null,
+    cropName: plain.batch?.crop?.name || null,
+    farmName: plain.batch?.farm?.name || null,
+    areaName: plain.batch?.farmArea?.name || null,
+    type: plain.type,
+    operationTime: plain.operationTime,
+    operatorName: plain.operatorName,
+    content: plain.content,
+    material: plain.material,
+    dosage: plain.dosage,
+    remark: plain.remark,
+    createdBy: plain.createdBy,
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+}
+
+function serializeHarvestRecord(record) {
+  if (!record) return null
+  const plain = record.toJSON ? record.toJSON() : record
+  return {
+    id: plain.id,
+    batchId: plain.batchId,
+    batchNo: plain.batch?.batchNo || null,
+    batchName: plain.batch?.name || null,
+    cropName: plain.batch?.crop?.name || null,
+    farmName: plain.batch?.farm?.name || null,
+    areaName: plain.batch?.farmArea?.name || null,
+    harvestDate: plain.harvestDate,
+    harvestArea: numberOrNull(plain.harvestArea),
+    yield: numberOrNull(plain.yield),
+    operatorName: plain.operatorName,
+    remark: plain.remark,
+    createdBy: plain.createdBy,
+    createdAt: plain.createdAt,
+    updatedAt: plain.updatedAt,
+  }
+}
+
 module.exports = {
   serializeRole,
   serializeUser,
@@ -196,4 +242,6 @@ module.exports = {
   serializeCrop,
   serializePlantingPlan,
   serializePlantingBatch,
+  serializeFarmingRecord,
+  serializeHarvestRecord,
 }

@@ -1,5 +1,6 @@
 const { body, query } = require('express-validator')
 const { isDateOnlyString } = require('../utils/validators')
+const { isDateTimeString } = require('../utils/datetime')
 
 const FARM_AREA_MAX = 9999999999.99
 const TEMP_MIN = -999.99
@@ -7,6 +8,7 @@ const TEMP_MAX = 999.99
 const LIGHT_MAX = 99999999.99
 const PLAN_STATUSES = ['planned', 'in_progress', 'completed', 'cancelled']
 const BATCH_STATUSES = ['planned', 'growing', 'harvested', 'closed']
+const FARMING_TYPES = ['sowing', 'fertilizing', 'irrigation', 'weeding', 'other']
 
 function requiredStringField(field, label, maxLength) {
   return body(field)
@@ -436,6 +438,127 @@ function plantingBatchListQueryRules() {
   ]
 }
 
+function requiredDateTimeField(field, label) {
+  return body(field)
+    .isString()
+    .withMessage(`${label}格式不正确`)
+    .bail()
+    .custom(isDateTimeString)
+    .withMessage(`${label}格式不正确`)
+}
+
+function optionalDateTimeField(field, label) {
+  return body(field)
+    .optional({ values: 'falsy' })
+    .isString()
+    .withMessage(`${label}格式不正确`)
+    .bail()
+    .custom(isDateTimeString)
+    .withMessage(`${label}格式不正确`)
+}
+
+function optionalQueryDateTimeRule(field, label) {
+  return query(field)
+    .optional()
+    .isString()
+    .withMessage(`${label}格式不正确`)
+    .bail()
+    .custom(isDateTimeString)
+    .withMessage(`${label}格式不正确`)
+}
+
+function farmingRecordCreateRules() {
+  return [
+    requiredIntegerField('batchId', '种植批次', { min: 1 }),
+    body('type')
+      .isIn(FARMING_TYPES)
+      .withMessage('农事类型值不正确'),
+    requiredDateTimeField('operationTime', '作业时间'),
+    requiredStringField('operatorName', '作业人', 50),
+    requiredStringField('content', '作业内容', 500),
+    nullableStringField('material', '使用物料', 100),
+    nullableStringField('dosage', '用量', 100),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function farmingRecordUpdateRules() {
+  return [
+    optionalIntegerField('batchId', '种植批次', { min: 1 }),
+    body('type')
+      .optional()
+      .isIn(FARMING_TYPES)
+      .withMessage('农事类型值不正确'),
+    optionalDateTimeField('operationTime', '作业时间'),
+    optionalNonEmptyStringField('operatorName', '作业人', 50),
+    optionalNonEmptyStringField('content', '作业内容', 500),
+    nullableStringField('material', '使用物料', 100),
+    nullableStringField('dosage', '用量', 100),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function harvestRecordCreateRules() {
+  return [
+    requiredIntegerField('batchId', '种植批次', { min: 1 }),
+    requiredDateField('harvestDate', '采收日期'),
+    optionalDecimalField(
+      'harvestArea',
+      '采收面积',
+      { min: 0, max: FARM_AREA_MAX },
+      '采收面积不能小于 0，且不超过 9999999999.99',
+    ),
+    optionalDecimalField(
+      'yield',
+      '产量',
+      { min: 0, max: FARM_AREA_MAX },
+      '产量不能小于 0，且不超过 9999999999.99',
+    ),
+    requiredStringField('operatorName', '采收人', 50),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function harvestRecordUpdateRules() {
+  return [
+    optionalIntegerField('batchId', '种植批次', { min: 1 }),
+    optionalDateField('harvestDate', '采收日期'),
+    optionalDecimalField(
+      'harvestArea',
+      '采收面积',
+      { min: 0, max: FARM_AREA_MAX },
+      '采收面积不能小于 0，且不超过 9999999999.99',
+    ),
+    optionalDecimalField(
+      'yield',
+      '产量',
+      { min: 0, max: FARM_AREA_MAX },
+      '产量不能小于 0，且不超过 9999999999.99',
+    ),
+    optionalNonEmptyStringField('operatorName', '采收人', 50),
+    nullableStringField('remark', '备注', 500),
+  ]
+}
+
+function farmingRecordListQueryRules() {
+  return [
+    ...paginationQueryRules(),
+    optionalQueryIdRule('batchId', '批次ID'),
+    optionalQueryEnumRule('type', FARMING_TYPES, '农事类型'),
+    optionalQueryDateTimeRule('startTime', '作业开始时间'),
+    optionalQueryDateTimeRule('endTime', '作业结束时间'),
+  ]
+}
+
+function harvestRecordListQueryRules() {
+  return [
+    ...paginationQueryRules(),
+    optionalQueryIdRule('batchId', '批次ID'),
+    optionalQueryDateRule('startDate', '采收开始日期'),
+    optionalQueryDateRule('endDate', '采收结束日期'),
+  ]
+}
+
 module.exports = {
   farmCreateRules,
   farmUpdateRules,
@@ -454,4 +577,10 @@ module.exports = {
   plantingBatchUpdateRules,
   plantingPlanListQueryRules,
   plantingBatchListQueryRules,
+  farmingRecordCreateRules,
+  farmingRecordUpdateRules,
+  harvestRecordCreateRules,
+  harvestRecordUpdateRules,
+  farmingRecordListQueryRules,
+  harvestRecordListQueryRules,
 }

@@ -1,5 +1,6 @@
 import * as cropsApi from '@/api/crops'
 import * as farmsApi from '@/api/farms'
+import * as plantingBatchesApi from '@/api/plantingBatches'
 
 async function loadAllPages(loader) {
   const list = []
@@ -21,4 +22,8 @@ export async function loadCropOptions() {
 
 export async function loadFarmOptions() {
   return loadAllPages((params) => farmsApi.listFarms(params))
+}
+
+export async function loadBatchOptions() {
+  return loadAllPages((params) => plantingBatchesApi.listPlantingBatches(params))
 }

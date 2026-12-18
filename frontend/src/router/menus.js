@@ -24,6 +24,12 @@ export const userMenuItems = [
     permission: 'user:planting',
   },
   {
+    path: '/user/farming',
+    title: '农事、采收与批次追溯',
+    icon: 'Notebook',
+    permission: 'user:farming',
+  },
+  {
     path: '/user/profile',
     title: '个人中心',
     icon: 'User',
@@ -55,6 +61,12 @@ export const adminMenuItems = [
     title: '种植批次管理',
     icon: 'Calendar',
     permission: 'admin:batches',
+  },
+  {
+    path: '/admin/farming',
+    title: '农事与采收管理',
+    icon: 'Notebook',
+    permission: 'admin:farming',
   },
   {
     path: '/admin/users',

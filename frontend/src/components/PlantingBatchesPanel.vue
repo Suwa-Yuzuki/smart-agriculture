@@ -63,7 +63,7 @@
         <el-button type="primary" @click="handleSearch">查询</el-button>
         <el-button @click="handleReset">重置</el-button>
       </div>
-      <div class="toolbar-right">
+      <div v-if="!traceOnly" class="toolbar-right">
         <el-tooltip
           :disabled="canCreateBatch && canUseOptions"
           :content="
@@ -134,16 +134,26 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
+      <el-table-column label="操作" :width="traceOnly ? 100 : 180" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button v-if="canViewBatch" link type="primary" @click="openTrace(row)">
               追溯
             </el-button>
-            <el-button v-if="canUpdateBatch" link type="primary" @click="openEdit(row)">
+            <el-button
+              v-if="canUpdateBatch && !traceOnly"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >
               编辑
             </el-button>
-            <el-button v-if="canDeleteBatch" link type="danger" @click="deleteRow(row)">
+            <el-button
+              v-if="canDeleteBatch && !traceOnly"
+              link
+              type="danger"
+              @click="deleteRow(row)"
+            >
               删除
             </el-button>
           </div>
@@ -430,6 +440,13 @@ import { loadCropOptions, loadFarmOptions } from '@/utils/plantingOptions'
 
 const authStore = useAuthStore()
 const batchStatusOptions = BATCH_STATUS_OPTIONS
+
+defineProps({
+  traceOnly: {
+    type: Boolean,
+    default: false,
+  },
+})
 
 const loading = ref(false)
 const batches = ref([])
