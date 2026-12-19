@@ -15,7 +15,7 @@ smart-agriculture/
 ├── frontend/          # Vue 3 前端工程（认证、RBAC、业务档案、监测预警、统计与系统管理页面）
 ├── backend/           # Express 后端工程（认证、RBAC、业务接口、模拟采集、Socket.IO 与统计接口）
 ├── database/          # 数据库执行脚本（与设计资料中的 SQL 保持同步）
-├── docs/              # 需求规格说明书与需求阶段图集
+├── docs/              # 需求规格说明书、使用说明、作物分类参考表与图集
 ├── design/            # 概要设计资料（文档、SQL、设计图，保持原样保留）
 ├── .vscode/           # 推荐的扩展与编辑器设置
 ├── .gitignore
@@ -134,6 +134,11 @@ npm run lint
 - 概要设计说明书：[design/智慧农业信息管理平台-概要设计说明书-v1.0.docx](design/智慧农业信息管理平台-概要设计说明书-v1.0.docx)（同时提供 Markdown 源稿）
 - 数据库初始化脚本：[database/smart_agriculture.sql](database/smart_agriculture.sql)（与 [design/database/smart_agriculture.sql](design/database/smart_agriculture.sql) 保持一致）
 - 设计图与交付物索引：[design/README.md](design/README.md)
+
+## 使用文档
+
+- 使用说明：[docs/智慧农业信息管理平台-使用说明-v1.0.docx](docs/智慧农业信息管理平台-使用说明-v1.0.docx)
+- 农作物分类与作物档案参考表：[docs/农作物分类与作物档案参考表.docx](docs/农作物分类与作物档案参考表.docx)
 
 ## 开发约定
 
