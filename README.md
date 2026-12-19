@@ -14,7 +14,7 @@
 smart-agriculture/
 ├── frontend/          # Vue 3 前端工程（认证、RBAC、业务档案、监测预警、统计与系统管理页面）
 ├── backend/           # Express 后端工程（认证、RBAC、业务接口、模拟采集、Socket.IO 与统计接口）
-├── database/          # 数据库执行脚本（与设计资料中的 SQL 保持同步）
+├── database/          # 数据库初始化脚本与作物参考数据
 ├── docs/              # 需求规格说明书、使用说明、作物分类参考表与图集
 ├── design/            # 概要设计资料（文档、SQL、设计图，保持原样保留）
 ├── .vscode/           # 推荐的扩展与编辑器设置
@@ -27,7 +27,7 @@ smart-agriculture/
 - 已完成需求规格说明书与概要设计说明书（含功能设计、数据库设计、流程图、接口概览）。
 - 已实现概要设计中的主要业务模块：认证与 RBAC、档案与种植、农事采收、模拟设备、环境监测、阈值预警、实时推送、统计分析与系统管理。
 - 项目目录已按需求规格说明书附录 A 整理，主目录迁入 `smart-agriculture/`，并保留 `design/` 设计资料。
-- 数据库初始化脚本已导入，19 张表、权限、角色、管理员和系统配置与设计一致。
+- 数据库初始化脚本已导入，19 张表、权限、角色、管理员和系统配置与设计一致；另提供 100 个作物分类、1000 条作物档案的参考数据脚本。
 
 ## 当前已实现
 
@@ -77,6 +77,14 @@ mysql -u root -p --default-character-set=utf8mb4 < database/smart_agriculture.sq
 ```
 
 脚本会创建数据库结构、内置角色、权限、初始管理员和三项系统配置。初始管理员登录名为 `admin`，初始密码为 `Admin@123456`，首次登录必须修改密码。
+
+如需同时导入参考作物数据（100 个作物分类、1000 条作物档案），再执行：
+
+```powershell
+mysql -u root -p --default-character-set=utf8mb4 < database/crop_reference_data.sql
+```
+
+该参考数据来自 [docs/农作物分类与作物档案参考表.docx](docs/农作物分类与作物档案参考表.docx)：分类 ID 按排序号编号为 1–100，每个分类包含 10 条作物记录；脚本适用于空表环境，重复执行会因分类名称唯一约束而失败。
 
 ### 2. 启动后端
 
@@ -133,6 +141,7 @@ npm run lint
 - 需求规格说明书：[docs/智慧农业信息管理平台-需求规格说明书-v1.0.md](docs/智慧农业信息管理平台-需求规格说明书-v1.0.md)
 - 概要设计说明书：[design/智慧农业信息管理平台-概要设计说明书-v1.0.docx](design/智慧农业信息管理平台-概要设计说明书-v1.0.docx)（同时提供 Markdown 源稿）
 - 数据库初始化脚本：[database/smart_agriculture.sql](database/smart_agriculture.sql)（与 [design/database/smart_agriculture.sql](design/database/smart_agriculture.sql) 保持一致）
+- 作物档案参考数据：[database/crop_reference_data.sql](database/crop_reference_data.sql)（100 个分类、1000 条作物，需在数据库初始化后导入）
 - 设计图与交付物索引：[design/README.md](design/README.md)
 
 ## 使用文档
