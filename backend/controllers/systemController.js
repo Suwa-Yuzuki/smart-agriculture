@@ -1,7 +1,5 @@
 const configService = require('../services/configService')
 const operationLogService = require('../services/operationLogService')
-const environmentScheduler = require('../jobs/environmentScheduler')
-const logger = require('../utils/logger')
 const { sendSuccess } = require('../utils/response')
 
 async function getPublicConfig(_req, res) {
@@ -14,20 +12,20 @@ async function getSystemConfigs(_req, res) {
 }
 
 async function updateSystemConfigs(req, res) {
-  const data = await configService.updateSystemConfigs(
-    req.body,
-    req.user.user.id,
-  )
-  try {
-    await environmentScheduler.reload()
-  } catch (error) {
-    logger.error(`系统配置已保存，但通知环境模拟调度器失败：${error.message}`)
-  }
-
-  const changedFields = []
-  if (req.body.platformName !== undefined) changedFields.push('平台名称')
-  if (req.body.simulationEnabled !== undefined) changedFields.push('模拟任务开关')
-  if (req.body.samplingIntervalSeconds !== undefined) changedFields.push('采样周期')
+  const data = await configService.updateSystemConfigs(req.body, req.user.user.id)
+  const changedFields = [
+    ['platformName', '平台名称'],
+    ['warningReminderHours', '预警催办时限'],
+    ['envWarningConsecutiveDays', '阈值连续越限天数'],
+    ['yieldFluctuationPct', '产量浮动区间'],
+    ['unhandledLossMinPct', '最小减产比例'],
+    ['unhandledLossMaxPct', '最大减产比例'],
+    ['autoHandlingProbabilityPct', '自动处理概率'],
+    ['singleActiveBatchEnforced', '单活动批次约束'],
+    ['genericVarietyTerms', '品种泛化词集合'],
+  ]
+    .filter(([field]) => req.body[field] !== undefined)
+    .map(([, label]) => label)
   await operationLogService.logRequest(req, {
     module: '系统配置',
     action: '修改系统配置',

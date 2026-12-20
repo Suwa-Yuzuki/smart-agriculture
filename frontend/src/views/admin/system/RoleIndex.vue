@@ -192,6 +192,7 @@ import { Plus, Search } from '@element-plus/icons-vue'
 import { getPermissionTree } from '@/api/permissions'
 import * as rolesApi from '@/api/roles'
 import { useAuthStore } from '@/stores/auth'
+import { listOf } from '@/utils/list'
 
 const authStore = useAuthStore()
 const loading = ref(false)
@@ -248,7 +249,7 @@ async function loadRoles() {
     if (filters.keyword.trim()) params.keyword = filters.keyword.trim()
     if (filters.status) params.status = filters.status
     const data = await rolesApi.listRoles(params)
-    roles.value = data.list || []
+    roles.value = listOf(data)
   } catch (error) {
     ElMessage.error(error.message || '加载角色列表失败')
   } finally {

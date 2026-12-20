@@ -1,15 +1,9 @@
 const express = require('express')
 const authenticate = require('../middleware/auth')
-const validate = require('../middleware/validate')
 const { requirePermission } = require('../middleware/permission')
 const asyncHandler = require('../utils/asyncHandler')
 const plantingBatchController = require('../controllers/plantingBatchController')
-const { idParamRule } = require('../middleware/rules')
-const {
-  plantingBatchCreateRules,
-  plantingBatchUpdateRules,
-  plantingBatchListQueryRules,
-} = require('../middleware/businessRules')
+const farmingRecordController = require('../controllers/farmingRecordController')
 
 const router = express.Router()
 
@@ -17,50 +11,44 @@ router.use(authenticate)
 
 router.get(
   '/',
-  requirePermission('planting-batch:view'),
-  plantingBatchListQueryRules(),
-  validate,
+  requirePermission('batch:view'),
   asyncHandler(plantingBatchController.listBatches),
 )
 
 router.post(
   '/',
-  requirePermission('planting-batch:create'),
-  ...plantingBatchCreateRules(),
-  validate,
+  requirePermission('batch:manage'),
   asyncHandler(plantingBatchController.createBatch),
 )
 
 router.get(
   '/:id(\\d+)/trace',
-  requirePermission('planting-batch:view'),
-  idParamRule(),
-  validate,
+  requirePermission('batch:view'),
   asyncHandler(plantingBatchController.traceBatch),
+)
+
+// P1：按文档B模板为批次幂等生成 planned 农事记录
+router.post(
+  '/:id(\\d+)/plan-records',
+  requirePermission('farming:manage'),
+  asyncHandler(farmingRecordController.generatePlanRecords),
 )
 
 router.get(
   '/:id(\\d+)',
-  requirePermission('planting-batch:view'),
-  idParamRule(),
-  validate,
+  requirePermission('batch:view'),
   asyncHandler(plantingBatchController.getBatch),
 )
 
 router.put(
   '/:id(\\d+)',
-  requirePermission('planting-batch:update'),
-  idParamRule(),
-  ...plantingBatchUpdateRules(),
-  validate,
+  requirePermission('batch:manage'),
   asyncHandler(plantingBatchController.updateBatch),
 )
 
 router.delete(
   '/:id(\\d+)',
-  requirePermission('planting-batch:delete'),
-  idParamRule(),
-  validate,
+  requirePermission('batch:manage'),
   asyncHandler(plantingBatchController.deleteBatch),
 )
 

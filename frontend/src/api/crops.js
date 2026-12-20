@@ -10,6 +10,11 @@ export async function getCrop(id) {
   return data
 }
 
+export async function getCropOperationTemplates(id, params) {
+  const { data } = await request.get(`/crops/${id}/operation-templates`, { params })
+  return data
+}
+
 export async function createCrop(payload) {
   const { data } = await request.post('/crops', payload)
   return data

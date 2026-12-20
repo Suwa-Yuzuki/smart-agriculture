@@ -1,58 +1,58 @@
-const plantingBatchService = require('../services/plantingBatchService')
+const batchService = require('../services/batchService')
 const operationLogService = require('../services/operationLogService')
 const { sendSuccess } = require('../utils/response')
 
 async function listBatches(req, res) {
-  const data = await plantingBatchService.listBatches(req.query)
+  const data = await batchService.listBatches(req.query, req.user)
   sendSuccess(res, data)
 }
 
 async function getBatch(req, res) {
-  const batch = await plantingBatchService.getBatch(req.params.id)
-  sendSuccess(res, { batch })
+  const batch = await batchService.getBatch(req.params.id, req.user)
+  sendSuccess(res, batch)
 }
 
 async function createBatch(req, res) {
-  const batch = await plantingBatchService.createBatch(req.body, req.user.user.id)
+  const batch = await batchService.createBatch(req.body, req.user)
   await operationLogService.logRequest(req, {
-    module: '种植管理',
+    module: '种植批次',
     action: '新增种植批次',
     targetType: 'planting_batch',
     targetId: batch.id,
-    detail: `新增种植批次 ${batch.batchNo} ${batch.name}`,
+    detail: `新增种植批次 ${batch.batchNo} ${batch.batchName}（农场 ${batch.farmName || batch.farmId}，区域 ${batch.regionDisplayName || batch.regionId}，作物 ${batch.cropName || batch.cropId}）`,
     result: 'success',
   })
-  sendSuccess(res, { batch })
+  sendSuccess(res, batch)
 }
 
 async function updateBatch(req, res) {
-  const batch = await plantingBatchService.updateBatch(req.params.id, req.body)
+  const batch = await batchService.updateBatch(req.params.id, req.body, req.user)
   await operationLogService.logRequest(req, {
-    module: '种植管理',
+    module: '种植批次',
     action: '编辑种植批次',
     targetType: 'planting_batch',
     targetId: batch.id,
-    detail: `编辑种植批次 ${batch.batchNo} ${batch.name}`,
+    detail: `编辑种植批次 ${batch.batchNo} ${batch.batchName}`,
     result: 'success',
   })
-  sendSuccess(res, { batch })
+  sendSuccess(res, batch)
 }
 
 async function deleteBatch(req, res) {
-  const deleted = await plantingBatchService.deleteBatch(req.params.id)
+  const deleted = await batchService.deleteBatch(req.params.id, req.user)
   await operationLogService.logRequest(req, {
-    module: '种植管理',
+    module: '种植批次',
     action: '删除种植批次',
     targetType: 'planting_batch',
     targetId: deleted.id,
-    detail: `删除种植批次 ${deleted.batchNo} ${deleted.name}`,
+    detail: `删除种植批次 ${deleted.batchNo} ${deleted.batchName}`,
     result: 'success',
   })
   sendSuccess(res, null)
 }
 
 async function traceBatch(req, res) {
-  const data = await plantingBatchService.traceBatch(req.params.id)
+  const data = await batchService.traceBatch(req.params.id, req.user)
   sendSuccess(res, data)
 }
 

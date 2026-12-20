@@ -4,12 +4,15 @@ const validate = require('../middleware/validate')
 const { requirePermission } = require('../middleware/permission')
 const asyncHandler = require('../utils/asyncHandler')
 const farmController = require('../controllers/farmController')
+const farmRegionController = require('../controllers/farmRegionController')
 const { idParamRule } = require('../middleware/rules')
 const {
-  farmCreateRules,
-  farmUpdateRules,
-  farmListQueryRules,
-} = require('../middleware/businessRules')
+  farmListQueryRulesV2,
+  farmCreateRulesV2,
+  farmUpdateRulesV2,
+  farmStatusRulesV2,
+  regionCreateRulesV2,
+} = require('../middleware/farmRulesV2')
 
 const router = express.Router()
 
@@ -18,7 +21,7 @@ router.use(authenticate)
 router.get(
   '/',
   requirePermission('farm:view'),
-  farmListQueryRules(),
+  ...farmListQueryRulesV2(),
   validate,
   asyncHandler(farmController.listFarms),
 )
@@ -26,9 +29,35 @@ router.get(
 router.post(
   '/',
   requirePermission('farm:create'),
-  ...farmCreateRules(),
+  ...farmCreateRulesV2(),
   validate,
   asyncHandler(farmController.createFarm),
+)
+
+router.post(
+  '/:id(\\d+)/submit',
+  requirePermission('farm:submit'),
+  idParamRule(),
+  validate,
+  asyncHandler(farmController.submitFarm),
+)
+
+router.get(
+  '/:id(\\d+)/available-area',
+  requirePermission('farm:view'),
+  idParamRule(),
+  validate,
+  asyncHandler(farmController.getAvailableArea),
+)
+
+// 新增区域入口：POST /farms/:id/regions（与区域列表/详情共用 regionService）
+router.post(
+  '/:id(\\d+)/regions',
+  requirePermission('region:manage'),
+  idParamRule(),
+  ...regionCreateRulesV2(),
+  validate,
+  asyncHandler(farmRegionController.createRegion),
 )
 
 router.get(
@@ -43,17 +72,18 @@ router.put(
   '/:id(\\d+)',
   requirePermission('farm:update'),
   idParamRule(),
-  ...farmUpdateRules(),
+  ...farmUpdateRulesV2(),
   validate,
   asyncHandler(farmController.updateFarm),
 )
 
-router.delete(
-  '/:id(\\d+)',
-  requirePermission('farm:delete'),
+router.patch(
+  '/:id(\\d+)/status',
+  requirePermission('farm:update'),
   idParamRule(),
+  ...farmStatusRulesV2(),
   validate,
-  asyncHandler(farmController.deleteFarm),
+  asyncHandler(farmController.updateFarmStatus),
 )
 
 module.exports = router

@@ -6,6 +6,7 @@ coverage/
 !.env.example
 *.log
 logs/
+访问日志/
 .DS_Store
 Thumbs.db
 .idea/

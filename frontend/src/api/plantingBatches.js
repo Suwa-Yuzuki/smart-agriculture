@@ -28,3 +28,8 @@ export async function getPlantingBatchTrace(id) {
   const { data } = await request.get(`/planting-batches/${id}/trace`)
   return data
 }
+
+export async function createBatchPlanRecords(id) {
+  const { data } = await request.post(`/planting-batches/${id}/plan-records`)
+  return data
+}

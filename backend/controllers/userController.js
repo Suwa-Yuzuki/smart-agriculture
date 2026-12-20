@@ -1,7 +1,51 @@
 const authService = require('../services/authService')
 const userService = require('../services/userService')
 const operationLogService = require('../services/operationLogService')
+const { User, Role } = require('../models')
 const { sendSuccess } = require('../utils/response')
+
+async function listUserOptions(req, res) {
+  const includeAdmin =
+    (String(req.query.includeAdmin || '').toLowerCase() === 'true' ||
+      String(req.query.includeAdmin || '') === '1') &&
+    Boolean(req.user?.permissions?.includes('user:view'))
+  const users = await User.findAll({
+    where: { status: 'active' },
+    attributes: ['id', 'username', 'realName', 'status', 'phone'],
+    include: [
+      {
+        model: Role,
+        as: 'roles',
+        attributes: ['id', 'code', 'name', 'status'],
+        through: { attributes: [] },
+      },
+    ],
+    order: [
+      ['id', 'ASC'],
+      ['username', 'ASC'],
+    ],
+  })
+  const list = users
+    .filter((user) => {
+      const roles = user.roles || []
+      const isAdmin = roles.some((role) => role.code === 'admin')
+      if (!includeAdmin && isAdmin) return false
+      return true
+    })
+    .map((user) => ({
+      id: user.id,
+      username: user.username,
+      realName: user.realName,
+      status: user.status,
+      roles: (user.roles || []).map((role) => ({
+        id: role.id,
+        code: role.code,
+        name: role.name,
+        status: role.status,
+      })),
+    }))
+  sendSuccess(res, { list, total: list.length })
+}
 
 async function updateMe(req, res) {
   const user = await userService.updateOwnProfile(req.user.user.id, req.body)
@@ -116,6 +160,7 @@ async function deleteUser(req, res) {
 }
 
 module.exports = {
+  listUserOptions,
   updateMe,
   changePassword,
   listUsers,

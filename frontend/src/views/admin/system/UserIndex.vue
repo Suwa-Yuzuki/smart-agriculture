@@ -269,6 +269,7 @@ import * as rolesApi from '@/api/roles'
 import * as usersApi from '@/api/users'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTimeShort } from '@/utils/format'
+import { listOf, pageOf } from '@/utils/list'
 import {
   PHONE_PATTERN,
   USERNAME_PATTERN,
@@ -421,7 +422,7 @@ async function loadRoles() {
   if (!canViewRoles.value) return
   try {
     const data = await rolesApi.listRoles()
-    roleOptions.value = data.list || []
+  roleOptions.value = listOf(data)
   } catch (error) {
     ElMessage.error(error.message || '加载角色列表失败')
   }
@@ -438,8 +439,9 @@ async function loadUsers() {
     if (filters.status) params.status = filters.status
     if (filters.roleId) params.roleId = filters.roleId
     const data = await usersApi.listUsers(params)
-    users.value = data.list || []
-    total.value = data.total || 0
+    const page = pageOf(data, pagination.page, pagination.pageSize)
+    users.value = page.list
+    total.value = page.total
   } catch (error) {
     ElMessage.error(error.message || '加载用户列表失败')
   } finally {

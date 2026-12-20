@@ -7,10 +7,13 @@ const morgan = require('morgan')
 const sequelize = require('./config/database')
 const apiRoutes = require('./routes')
 const errorHandler = require('./middleware/errorHandler')
+const accessLogService = require('./services/accessLogService')
 
 require('./models')
 
 const app = express()
+
+app.set('trust proxy', 'loopback')
 
 const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
@@ -27,6 +30,7 @@ app.use(
 app.use(express.json({ limit: '1mb' }))
 app.use(express.urlencoded({ extended: false }))
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'))
+app.use(accessLogService.middleware)
 
 app.get('/api/health', async (_req, res) => {
   try {

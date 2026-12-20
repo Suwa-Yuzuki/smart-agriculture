@@ -1,0 +1,476 @@
+{
+  "checkedAt": "2026-12-20T05:58:06.332Z",
+  "database": "smart_agriculture_v2",
+  "tableCount": 32,
+  "fkCount": 69,
+  "modelCount": 32,
+  "counts": {
+    "users": 2,
+    "roles": 2,
+    "permissions": 85,
+    "user_roles": 2,
+    "role_permissions": 128,
+    "system_configs": 9,
+    "operation_logs": 5,
+    "crop_categories": 100,
+    "crops": 1000,
+    "crop_conditions": 12000,
+    "crop_planting_methods": 27042,
+    "crop_operation_templates": 8039,
+    "climate_locations": 29,
+    "climate_season_profiles": 116,
+    "climate_hazard_profiles": 116,
+    "farms": 0,
+    "farm_regions": 0,
+    "farm_config_versions": 0,
+    "farm_config_regions": 0,
+    "simulation_config_metrics": 0,
+    "simulation_detectors": 0,
+    "planting_batches": 0,
+    "farming_records": 0,
+    "farming_record_operators": 0,
+    "harvest_records": 0,
+    "simulation_runs": 0,
+    "simulation_run_batches": 0,
+    "simulation_warnings": 0,
+    "simulation_reports": 0,
+    "environment_observations": 0,
+    "approval_requests": 0,
+    "notifications": 0
+  },
+  "columnMismatches": [],
+  "roles": [
+    {
+      "code": "admin",
+      "total": 85
+    },
+    {
+      "code": "user",
+      "total": 43
+    }
+  ],
+  "access": {
+    "admin": {
+      "permissions": 85,
+      "menus": 30,
+      "hasAdminPortal": true
+    },
+    "user1": {
+      "permissions": 43,
+      "menus": 13,
+      "hasAdminPortal": false
+    }
+  },
+  "associations": {
+    "modelNames": [
+      "User",
+      "Role",
+      "Permission",
+      "UserRole",
+      "RolePermission",
+      "SystemConfig",
+      "OperationLog",
+      "CropCategory",
+      "Crop",
+      "CropCondition",
+      "CropPlantingMethod",
+      "CropOperationTemplate",
+      "ClimateLocation",
+      "ClimateSeasonProfile",
+      "ClimateHazardProfile",
+      "Farm",
+      "FarmRegion",
+      "FarmConfigVersion",
+      "FarmConfigRegion",
+      "SimulationConfigMetric",
+      "SimulationDetector",
+      "PlantingBatch",
+      "FarmingRecord",
+      "FarmingRecordOperator",
+      "HarvestRecord",
+      "SimulationRun",
+      "SimulationRunBatch",
+      "SimulationWarning",
+      "SimulationReport",
+      "EnvironmentObservation",
+      "ApprovalRequest",
+      "Notification"
+    ],
+    "failures": []
+  },
+  "assertions": [
+    {
+      "name": "information_schema 表数量",
+      "actual": 32,
+      "expected": 32,
+      "ok": true
+    },
+    {
+      "name": "模型数量",
+      "actual": 32,
+      "expected": 32,
+      "ok": true
+    },
+    {
+      "name": "models/index.js 导出模型数",
+      "actual": 32,
+      "expected": 32,
+      "ok": true
+    },
+    {
+      "name": "models/index.js 导出名与要求一致",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "模型属性与数据库列一一对应",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "作物分类",
+      "actual": 100,
+      "expected": 100,
+      "ok": true
+    },
+    {
+      "name": "作物",
+      "actual": 1000,
+      "expected": 1000,
+      "ok": true
+    },
+    {
+      "name": "适种条件",
+      "actual": 12000,
+      "expected": 12000,
+      "ok": true
+    },
+    {
+      "name": "种植方式推荐",
+      "actual": 27042,
+      "expected": 27042,
+      "ok": true
+    },
+    {
+      "name": "农事模板",
+      "actual": 8039,
+      "expected": 8039,
+      "ok": true
+    },
+    {
+      "name": "气候场景",
+      "actual": 29,
+      "expected": 29,
+      "ok": true
+    },
+    {
+      "name": "四季气候",
+      "actual": 116,
+      "expected": 116,
+      "ok": true
+    },
+    {
+      "name": "灾害概率",
+      "actual": 116,
+      "expected": 116,
+      "ok": true
+    },
+    {
+      "name": "权限",
+      "actual": 85,
+      "expected": 85,
+      "ok": true
+    },
+    {
+      "name": "角色",
+      "actual": 2,
+      "expected": 2,
+      "ok": true
+    },
+    {
+      "name": "用户",
+      "actual": 2,
+      "expected": 2,
+      "ok": true
+    },
+    {
+      "name": "系统配置",
+      "actual": 9,
+      "expected": 9,
+      "ok": true
+    },
+    {
+      "name": "每作物12条件",
+      "actual": 1000,
+      "expected": 1000,
+      "ok": true
+    },
+    {
+      "name": "数值条件缺上下限数量",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "文字条件数量",
+      "actual": 3000,
+      "expected": 3000,
+      "ok": true
+    },
+    {
+      "name": "通用种植方式",
+      "actual": 1910,
+      "expected": 1910,
+      "ok": true
+    },
+    {
+      "name": "城市种植方式",
+      "actual": 25132,
+      "expected": 25132,
+      "ok": true
+    },
+    {
+      "name": "城市推荐缺气候场景",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "通用种植方式关联了城市",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "播种模板量非空",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "除草模板量非0",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "除草物料为人工/机械除草",
+      "actual": 1904,
+      "expected": 1904,
+      "ok": true
+    },
+    {
+      "name": "内置城市每个4季气候",
+      "actual": 29,
+      "expected": 29,
+      "ok": true
+    },
+    {
+      "name": "内置城市每个4季灾害",
+      "actual": 29,
+      "expected": 29,
+      "ok": true
+    },
+    {
+      "name": "每行6类灾害概率非空",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "权限菜单数",
+      "actual": 30,
+      "expected": 30,
+      "ok": true
+    },
+    {
+      "name": "权限API数",
+      "actual": 55,
+      "expected": 55,
+      "ok": true
+    },
+    {
+      "name": "用户端菜单数",
+      "actual": 13,
+      "expected": 13,
+      "ok": true
+    },
+    {
+      "name": "管理端菜单数",
+      "actual": 17,
+      "expected": 17,
+      "ok": true
+    },
+    {
+      "name": "菜单缺 route_path",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "必需权限码齐全",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "admin 角色权限数",
+      "actual": 85,
+      "expected": 85,
+      "ok": true
+    },
+    {
+      "name": "user 角色权限数",
+      "actual": 43,
+      "expected": 43,
+      "ok": true
+    },
+    {
+      "name": "user 角色无管理端权限",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "user 角色不含管理/审批/配置等受限API",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "user 角色含 notification:view",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "name": "user 角色含 simulation:replay",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "name": "admin 存在",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "user1 存在",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "admin 强制改密",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "name": "user1 不强制改密",
+      "actual": 0,
+      "expected": 0,
+      "ok": true
+    },
+    {
+      "name": "admin bcrypt 校验",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "user1 bcrypt 校验",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "owner 角色关联",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "name": "2.0系统配置键齐全",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "旧采样/模拟开关配置键已移除",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "作物关联查询成功",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "水稻通用方式数",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "name": "水稻城市推荐数",
+      "actual": 20,
+      "expected": 20,
+      "ok": true
+    },
+    {
+      "name": "admin 权限数（accessService）",
+      "actual": 85,
+      "expected": 85,
+      "ok": true
+    },
+    {
+      "name": "admin 有管理端菜单",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "admin 菜单数（仅menu）",
+      "actual": 30,
+      "expected": 30,
+      "ok": true
+    },
+    {
+      "name": "user1 权限数（accessService）",
+      "actual": 43,
+      "expected": 43,
+      "ok": true
+    },
+    {
+      "name": "user1 无管理端菜单",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "user1 菜单数（仅用户端menu）",
+      "actual": 13,
+      "expected": 13,
+      "ok": true
+    },
+    {
+      "name": "admin 角色在 accessService 中可见",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "name": "必需关联别名齐全",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    }
+  ],
+  "failedCount": 0
+}

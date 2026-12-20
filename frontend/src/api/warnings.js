@@ -14,3 +14,8 @@ export async function handleWarning(id, payload) {
   const { data } = await request.post(`/warnings/${id}/handle`, payload)
   return data
 }
+
+export async function remindWarning(id) {
+  const { data } = await request.post(`/warnings/${id}/remind`)
+  return data
+}

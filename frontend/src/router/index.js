@@ -30,88 +30,139 @@ const router = createRouter({
     {
       path: '/user',
       component: () => import('@/layout/UserLayout.vue'),
-      redirect: '/user/dashboard',
+      redirect: '/user/home',
       meta: { requiresAuth: true, portal: 'user' },
       children: [
         {
-          path: 'dashboard',
-          name: 'UserDashboard',
-          component: () => import('@/views/user/Dashboard.vue'),
+          path: 'home',
+          name: 'UserHome',
+          component: () => import('@/views/user/Home.vue'),
           meta: {
-            title: '首页概览',
+            title: '首页',
             permission: 'user:dashboard',
+            permissionAny: ['dashboard:view'],
           },
         },
         {
           path: 'farms',
           name: 'UserFarms',
-          component: () => import('@/views/user/farm/FarmIndex.vue'),
+          component: () => import('@/views/shared/FarmListPage.vue'),
           meta: {
-            title: '农场管理',
+            title: '农场环境模拟与生长周期',
             permission: 'user:farms',
+            permissionAny: ['farm:view'],
           },
         },
         {
-          path: 'crops',
-          name: 'UserCrops',
-          component: () => import('@/views/user/crop/CropIndex.vue'),
+          path: 'farms/apply',
+          name: 'UserFarmApply',
+          component: () => import('@/views/user/FarmApply.vue'),
           meta: {
-            title: '农作物管理',
-            permission: 'user:crops',
+            title: '农场申请',
+            permission: 'user:farms',
+            permissionAny: ['farm:create'],
+            activeMenu: '/user/farms',
           },
         },
         {
-          path: 'planting',
-          name: 'UserPlanting',
-          component: () => import('@/views/user/planting/PlantingIndex.vue'),
+          path: 'farms/:id',
+          name: 'UserFarmDetail',
+          component: () => import('@/views/shared/FarmDetailPage.vue'),
           meta: {
-            title: '种植管理',
-            permission: 'user:planting',
+            title: '农场环境模拟与生长周期',
+            permission: 'user:farms',
+            permissionAny: ['farm:view'],
+            activeMenu: '/user/farms',
           },
         },
         {
-          path: 'farming',
-          name: 'UserFarming',
-          component: () => import('@/views/user/farming/FarmingIndex.vue'),
+          path: 'simulation-config',
+          name: 'UserSimulationConfig',
+          component: () => import('@/views/shared/SimulationConfigPage.vue'),
           meta: {
-            title: '农事、采收与批次追溯',
+            title: '种植模拟与环境配置',
+            permission: 'user:sim-config',
+            permissionAny: ['farm-config:submit', 'farm-config:view'],
+          },
+        },
+        {
+          path: 'batches',
+          name: 'UserBatches',
+          component: () => import('@/views/shared/BatchesPage.vue'),
+          meta: {
+            title: '种植批次管理',
+            permission: 'user:batches',
+            permissionAny: ['batch:view'],
+          },
+        },
+        {
+          path: 'farming-harvest',
+          name: 'UserFarmingHarvest',
+          component: () => import('@/views/shared/FarmingHarvestPage.vue'),
+          meta: {
+            title: '农事与采收管理',
             permission: 'user:farming',
+            permissionAny: ['farming:view', 'harvest:view'],
           },
         },
         {
-          path: 'devices',
-          name: 'UserDevices',
-          component: () => import('@/views/user/device/DeviceIndex.vue'),
+          path: 'environment-observations',
+          name: 'UserEnvironmentObservations',
+          component: () => import('@/views/shared/EnvironmentObservationsPage.vue'),
           meta: {
-            title: '设备管理',
-            permission: 'user:devices',
-          },
-        },
-        {
-          path: 'environment',
-          name: 'UserEnvironment',
-          component: () => import('@/views/user/environment/EnvironmentIndex.vue'),
-          meta: {
-            title: '环境监测',
-            permission: 'user:env',
+            title: '环境监测数据管理',
+            permission: 'user:environment',
+            permissionAny: ['simulation:view'],
           },
         },
         {
           path: 'warnings',
           name: 'UserWarnings',
-          component: () => import('@/views/user/warning/WarningIndex.vue'),
+          component: () => import('@/views/shared/WarningsPage.vue'),
           meta: {
-            title: '预警管理',
+            title: '智能预警管理',
             permission: 'user:warnings',
+            permissionAny: ['warning:view'],
+          },
+        },
+        {
+          path: 'reports',
+          name: 'UserReports',
+          component: () => import('@/views/shared/ReportsPage.vue'),
+          meta: {
+            title: '模拟报告',
+            permission: 'user:reports',
+            permissionAny: ['report:view'],
           },
         },
         {
           path: 'statistics',
           name: 'UserStatistics',
-          component: () => import('@/views/user/statistics/StatisticsIndex.vue'),
+          component: () => import('@/views/shared/StatisticsPage.vue'),
           meta: {
-            title: '数据统计',
-            permission: 'user:stats',
+            title: '农业数据统计分析',
+            permission: 'user:statistics',
+            permissionAny: ['statistics:view'],
+          },
+        },
+        {
+          path: 'notifications',
+          name: 'UserNotifications',
+          component: () => import('@/views/shared/NotificationsPage.vue'),
+          meta: {
+            title: '通知消息',
+            permission: 'user:notifications',
+            permissionAny: ['notification:view'],
+          },
+        },
+        {
+          path: 'reference',
+          name: 'UserReference',
+          component: () => import('@/views/user/Reference.vue'),
+          meta: {
+            title: '作物档案与气候场景',
+            permission: 'user:crops',
+            permissionAny: ['crop:view', 'climate:view'],
           },
         },
         {
@@ -129,97 +180,138 @@ const router = createRouter({
     {
       path: '/admin',
       component: () => import('@/layout/AdminLayout.vue'),
-      redirect: '/admin/dashboard',
+      redirect: '/admin/home',
       meta: { requiresAuth: true, portal: 'admin' },
       children: [
         {
-          path: 'dashboard',
-          name: 'AdminDashboard',
-          component: () => import('@/views/admin/Dashboard.vue'),
+          path: 'home',
+          name: 'AdminHome',
+          component: () => import('@/views/admin/Home.vue'),
           meta: {
             title: '系统首页',
             permission: 'admin:dashboard',
+            permissionAny: ['dashboard:view'],
+          },
+        },
+        {
+          path: 'approvals',
+          name: 'AdminApprovals',
+          component: () => import('@/views/shared/ApprovalsPage.vue'),
+          meta: {
+            title: '审批中心',
+            permission: 'admin:approvals',
+            permissionAny: ['approval:view'],
           },
         },
         {
           path: 'farms',
           name: 'AdminFarms',
-          component: () => import('@/views/admin/farm/FarmIndex.vue'),
+          component: () => import('@/views/shared/FarmListPage.vue'),
           meta: {
-            title: '农场与区域管理',
+            title: '农场管理',
             permission: 'admin:farms',
+            permissionAny: ['farm:view'],
           },
         },
         {
-          path: 'crops',
-          name: 'AdminCrops',
-          component: () => import('@/views/admin/crop/CropIndex.vue'),
+          path: 'farms/:id',
+          name: 'AdminFarmDetail',
+          component: () => import('@/views/shared/FarmDetailPage.vue'),
           meta: {
-            title: '农作物档案管理',
-            permission: 'admin:crops',
+            title: '农场管理',
+            permission: 'admin:farms',
+            permissionAny: ['farm:view'],
+            activeMenu: '/admin/farms',
           },
         },
         {
           path: 'batches',
           name: 'AdminBatches',
-          component: () => import('@/views/admin/planting/BatchIndex.vue'),
+          component: () => import('@/views/shared/BatchesPage.vue'),
           meta: {
             title: '种植批次管理',
             permission: 'admin:batches',
+            permissionAny: ['batch:view'],
           },
         },
         {
-          path: 'farming',
-          name: 'AdminFarming',
-          component: () => import('@/views/admin/farming/FarmingIndex.vue'),
+          path: 'farming-harvest',
+          name: 'AdminFarmingHarvest',
+          component: () => import('@/views/shared/FarmingHarvestPage.vue'),
           meta: {
             title: '农事与采收管理',
             permission: 'admin:farming',
+            permissionAny: ['farming:view', 'harvest:view'],
           },
         },
         {
-          path: 'devices',
-          name: 'AdminDevices',
-          component: () => import('@/views/admin/device/DeviceIndex.vue'),
+          path: 'simulation-config',
+          name: 'AdminSimulationConfig',
+          component: () => import('@/views/shared/SimulationConfigPage.vue'),
           meta: {
-            title: '模拟设备管理',
-            permission: 'admin:devices',
+            title: '种植模拟与环境配置',
+            permission: 'admin:sim-config',
+            permissionAny: ['farm-config:submit', 'farm-config:view'],
           },
         },
         {
-          path: 'environment',
-          name: 'AdminEnvironment',
-          component: () => import('@/views/admin/environment/EnvironmentIndex.vue'),
+          path: 'environment-observations',
+          name: 'AdminEnvironmentObservations',
+          component: () => import('@/views/shared/EnvironmentObservationsPage.vue'),
           meta: {
             title: '环境监测数据管理',
-            permission: 'admin:env',
-          },
-        },
-        {
-          path: 'thresholds',
-          name: 'AdminThresholds',
-          component: () => import('@/views/admin/threshold/ThresholdIndex.vue'),
-          meta: {
-            title: '环境阈值配置',
-            permission: 'admin:thresholds',
+            permission: 'admin:environment',
+            permissionAny: ['simulation:view'],
           },
         },
         {
           path: 'warnings',
           name: 'AdminWarnings',
-          component: () => import('@/views/admin/warning/WarningIndex.vue'),
+          component: () => import('@/views/shared/WarningsPage.vue'),
           meta: {
             title: '智能预警管理',
             permission: 'admin:warnings',
+            permissionAny: ['warning:view'],
+          },
+        },
+        {
+          path: 'reports',
+          name: 'AdminReports',
+          component: () => import('@/views/shared/ReportsPage.vue'),
+          meta: {
+            title: '模拟报告审核',
+            permission: 'admin:reports',
+            permissionAny: ['report:review', 'report:view'],
           },
         },
         {
           path: 'statistics',
           name: 'AdminStatistics',
-          component: () => import('@/views/admin/statistics/StatisticsIndex.vue'),
+          component: () => import('@/views/shared/StatisticsPage.vue'),
           meta: {
             title: '农业数据统计分析',
-            permission: 'admin:stats',
+            permission: 'admin:statistics',
+            permissionAny: ['statistics:view'],
+          },
+        },
+        {
+          path: 'crops',
+          name: 'AdminCrops',
+          component: () => import('@/views/shared/CropsPage.vue'),
+          meta: {
+            title: '作物档案管理',
+            permission: 'admin:crops',
+            permissionAny: ['crop:manage', 'crop:view'],
+          },
+        },
+        {
+          path: 'climates',
+          name: 'AdminClimates',
+          component: () => import('@/views/shared/ClimatesPage.vue'),
+          meta: {
+            title: '气候场景管理',
+            permission: 'admin:climates',
+            permissionAny: ['climate:manage', 'climate:view'],
           },
         },
         {
@@ -229,6 +321,7 @@ const router = createRouter({
           meta: {
             title: '用户管理',
             permission: 'admin:users',
+            permissionAny: ['user:view'],
           },
         },
         {
@@ -238,15 +331,17 @@ const router = createRouter({
           meta: {
             title: '角色权限管理',
             permission: 'admin:roles',
+            permissionAny: ['role:view', 'permission:view'],
           },
         },
         {
-          path: 'system-config',
-          name: 'AdminSystemConfig',
+          path: 'system-configs',
+          name: 'AdminSystemConfigs',
           component: () => import('@/views/admin/system/ConfigIndex.vue'),
           meta: {
-            title: '系统基础配置',
+            title: '系统配置',
             permission: 'admin:config',
+            permissionAny: ['config:view', 'config:update'],
           },
         },
         {
@@ -256,6 +351,17 @@ const router = createRouter({
           meta: {
             title: '操作日志',
             permission: 'admin:logs',
+            permissionAny: ['log:view'],
+          },
+        },
+        {
+          path: 'notifications',
+          name: 'AdminNotifications',
+          component: () => import('@/views/shared/NotificationsPage.vue'),
+          meta: {
+            title: '通知消息',
+            permission: 'admin:notifications',
+            permissionAny: ['notification:view'],
           },
         },
         {
@@ -320,7 +426,10 @@ router.beforeEach(async (to) => {
 
     const portal = to.meta.portal
     if (portal && !authStore.hasPortal(portal)) return { name: 'Forbidden' }
-    if (to.meta.permission && !authStore.can(to.meta.permission)) {
+
+    const required = to.meta.permission
+    const alternatives = Array.isArray(to.meta.permissionAny) ? to.meta.permissionAny : []
+    if (required && !authStore.can(required) && !authStore.canAny(alternatives)) {
       return { name: 'Forbidden' }
     }
   }

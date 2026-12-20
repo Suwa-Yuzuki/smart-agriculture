@@ -1,15 +1,8 @@
 const express = require('express')
 const authenticate = require('../middleware/auth')
-const validate = require('../middleware/validate')
 const { requirePermission } = require('../middleware/permission')
 const asyncHandler = require('../utils/asyncHandler')
 const harvestRecordController = require('../controllers/harvestRecordController')
-const { idParamRule } = require('../middleware/rules')
-const {
-  harvestRecordCreateRules,
-  harvestRecordUpdateRules,
-  harvestRecordListQueryRules,
-} = require('../middleware/businessRules')
 
 const router = express.Router()
 
@@ -17,42 +10,31 @@ router.use(authenticate)
 
 router.get(
   '/',
-  requirePermission('harvest-record:view'),
-  harvestRecordListQueryRules(),
-  validate,
+  requirePermission('harvest:view'),
   asyncHandler(harvestRecordController.listRecords),
 )
 
 router.post(
   '/',
-  requirePermission('harvest-record:create'),
-  ...harvestRecordCreateRules(),
-  validate,
+  requirePermission('harvest:manage'),
   asyncHandler(harvestRecordController.createRecord),
 )
 
 router.get(
   '/:id(\\d+)',
-  requirePermission('harvest-record:view'),
-  idParamRule(),
-  validate,
+  requirePermission('harvest:view'),
   asyncHandler(harvestRecordController.getRecord),
 )
 
 router.put(
   '/:id(\\d+)',
-  requirePermission('harvest-record:update'),
-  idParamRule(),
-  ...harvestRecordUpdateRules(),
-  validate,
+  requirePermission('harvest:manage'),
   asyncHandler(harvestRecordController.updateRecord),
 )
 
 router.delete(
   '/:id(\\d+)',
-  requirePermission('harvest-record:delete'),
-  idParamRule(),
-  validate,
+  requirePermission('harvest:manage'),
   asyncHandler(harvestRecordController.deleteRecord),
 )
 

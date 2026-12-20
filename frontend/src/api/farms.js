@@ -20,6 +20,21 @@ export async function updateFarm(id, payload) {
   return data
 }
 
+export async function submitFarm(id) {
+  const { data } = await request.post(`/farms/${id}/submit`)
+  return data
+}
+
+export async function getFarmAvailableArea(id) {
+  const { data } = await request.get(`/farms/${id}/available-area`)
+  return data
+}
+
+export async function updateFarmStatus(id, status) {
+  const { data } = await request.patch(`/farms/${id}/status`, { status })
+  return data
+}
+
 export async function deleteFarm(id) {
   await request.delete(`/farms/${id}`)
 }

@@ -23,3 +23,8 @@ export async function updateFarmingRecord(id, payload) {
 export async function deleteFarmingRecord(id) {
   await request.delete(`/farming-records/${id}`)
 }
+
+export async function getFarmingTemplateSuggestions(params) {
+  const { data } = await request.get('/farming-records/template-suggestions', { params })
+  return data
+}

@@ -2,51 +2,31 @@ module.exports = (sequelize, DataTypes) =>
   sequelize.define(
     'FarmingRecord',
     {
-      id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        primaryKey: true,
-        autoIncrement: true,
-      },
-      batchId: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: false,
-        field: 'batch_id',
-      },
-      type: {
-        type: DataTypes.ENUM('sowing', 'fertilizing', 'irrigation', 'weeding', 'other'),
+      id: { type: DataTypes.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
+      batchId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      operationType: {
+        type: DataTypes.ENUM('sowing', 'fertilizing', 'irrigation', 'weeding'),
         allowNull: false,
       },
-      operationTime: {
-        type: DataTypes.DATE,
+      operationDate: { type: DataTypes.DATEONLY, allowNull: false },
+      content: { type: DataTypes.STRING(500), allowNull: true },
+      material: { type: DataTypes.STRING(100), allowNull: true },
+      amountPerMu: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+      amountUnit: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'kg/亩' },
+      sourceTemplateId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      sourceType: {
+        type: DataTypes.ENUM('template', 'manual'),
         allowNull: false,
-        field: 'operation_time',
+        defaultValue: 'manual',
       },
-      operatorName: {
-        type: DataTypes.STRING(50),
+      status: {
+        type: DataTypes.ENUM('planned', 'done'),
         allowNull: false,
-        field: 'operator_name',
+        defaultValue: 'done',
       },
-      content: {
-        type: DataTypes.STRING(500),
-        allowNull: false,
-      },
-      material: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      dosage: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      remark: {
-        type: DataTypes.STRING(500),
-        allowNull: true,
-      },
-      createdBy: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-        field: 'created_by',
-      },
+      remark: { type: DataTypes.STRING(500), allowNull: true },
+      referenceVersion: { type: DataTypes.STRING(50), allowNull: true },
+      createdBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     },
     {
       tableName: 'farming_records',

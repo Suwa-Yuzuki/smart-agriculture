@@ -309,17 +309,29 @@ async function getReferencedSources(userId, transaction) {
   const rows = await sequelize.query(
     `SELECT '操作日志' AS source, COUNT(*) AS ref_count FROM operation_logs WHERE user_id = :userId
      UNION ALL
-     SELECT '种植计划' AS source, COUNT(*) AS ref_count FROM planting_plans WHERE created_by = :userId
+     SELECT '农场' AS source, COUNT(*) AS ref_count FROM farms WHERE owner_user_id = :userId OR created_by = :userId
      UNION ALL
-     SELECT '种植批次' AS source, COUNT(*) AS ref_count FROM planting_batches WHERE created_by = :userId
+     SELECT '农场配置版本' AS source, COUNT(*) AS ref_count FROM farm_config_versions WHERE created_by = :userId OR submitted_by = :userId OR reviewed_by = :userId
+     UNION ALL
+     SELECT '种植批次' AS source, COUNT(*) AS ref_count FROM planting_batches WHERE owner_user_id = :userId OR created_by = :userId
      UNION ALL
      SELECT '农事记录' AS source, COUNT(*) AS ref_count FROM farming_records WHERE created_by = :userId
      UNION ALL
-     SELECT '采收记录' AS source, COUNT(*) AS ref_count FROM harvest_records WHERE created_by = :userId
+     SELECT '农事作业人' AS source, COUNT(*) AS ref_count FROM farming_record_operators WHERE user_id = :userId
      UNION ALL
-     SELECT '环境阈值' AS source, COUNT(*) AS ref_count FROM environment_thresholds WHERE created_by = :userId
+     SELECT '采收记录' AS source, COUNT(*) AS ref_count FROM harvest_records WHERE harvester_id = :userId OR created_by = :userId
      UNION ALL
-     SELECT '预警记录' AS source, COUNT(*) AS ref_count FROM warning_records WHERE handled_by = :userId
+     SELECT '模拟运行' AS source, COUNT(*) AS ref_count FROM simulation_runs WHERE created_by = :userId
+     UNION ALL
+     SELECT '模拟预警' AS source, COUNT(*) AS ref_count FROM simulation_warnings WHERE handled_by = :userId OR last_reminded_by = :userId
+     UNION ALL
+     SELECT '模拟报告' AS source, COUNT(*) AS ref_count FROM simulation_reports WHERE submitted_by = :userId OR reviewed_by = :userId OR last_reminded_by = :userId
+     UNION ALL
+     SELECT '审批记录' AS source, COUNT(*) AS ref_count FROM approval_requests WHERE submitted_by = :userId OR reviewed_by = :userId
+     UNION ALL
+     SELECT '气候场景' AS source, COUNT(*) AS ref_count FROM climate_locations WHERE owner_user_id = :userId
+     UNION ALL
+     SELECT '通知' AS source, COUNT(*) AS ref_count FROM notifications WHERE user_id = :userId
      UNION ALL
      SELECT '系统配置' AS source, COUNT(*) AS ref_count FROM system_configs WHERE updated_by = :userId`,
     {

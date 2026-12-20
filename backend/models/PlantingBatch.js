@@ -2,69 +2,30 @@ module.exports = (sequelize, DataTypes) =>
   sequelize.define(
     'PlantingBatch',
     {
-      id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        primaryKey: true,
-        autoIncrement: true,
-      },
-      batchNo: {
-        type: DataTypes.STRING(50),
-        allowNull: false,
-        unique: true,
-        field: 'batch_no',
-      },
-      name: {
-        type: DataTypes.STRING(100),
-        allowNull: false,
-      },
-      cropId: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: false,
-        field: 'crop_id',
-      },
-      farmId: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: false,
-        field: 'farm_id',
-      },
-      areaId: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-        field: 'area_id',
-      },
-      plantingDate: {
-        type: DataTypes.DATEONLY,
-        allowNull: false,
-        field: 'planting_date',
-      },
-      area: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: false,
-      },
-      expectedHarvestDate: {
-        type: DataTypes.DATEONLY,
-        allowNull: true,
-        field: 'expected_harvest_date',
-      },
-      status: {
-        type: DataTypes.ENUM('planned', 'growing', 'harvested', 'closed'),
+      id: { type: DataTypes.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
+      regionId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      farmId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      cropId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      batchNo: { type: DataTypes.STRING(64), allowNull: false },
+      batchName: { type: DataTypes.STRING(150), allowNull: false },
+      plantingDate: { type: DataTypes.DATEONLY, allowNull: false },
+      expectedHarvestDate: { type: DataTypes.DATEONLY, allowNull: false },
+      area: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
+      growthStatus: {
+        type: DataTypes.ENUM('planned', 'growing', 'harvested'),
         allowNull: false,
         defaultValue: 'planned',
       },
-      managerName: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-        field: 'manager_name',
+      riskStatus: {
+        type: DataTypes.ENUM('normal', 'warning', 'affected'),
+        allowNull: false,
+        defaultValue: 'normal',
       },
-      remark: {
-        type: DataTypes.STRING(500),
-        allowNull: true,
-      },
-      createdBy: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-        field: 'created_by',
-      },
+      ownerUserId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      growthCycleDays: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+      expectedYieldPerMu: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
+      referenceVersion: { type: DataTypes.STRING(100), allowNull: false },
+      createdBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     },
     {
       tableName: 'planting_batches',

@@ -98,20 +98,28 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as operationLogsApi from '@/api/operationLogs'
 import { formatDateTimeShort } from '@/utils/format'
+import { pageOf } from '@/utils/list'
 
 const moduleOptions = [
   '认证',
   '用户管理',
   '角色权限',
   '农场管理',
+  '农场申请',
+  '配置版本',
+  '区域管理',
   '作物档案',
-  '种植管理',
+  '气候场景',
+  '种植批次',
   '农事与采收',
-  '设备管理',
-  '环境监测',
-  '环境阈值',
+  '模拟运行',
+  '环境观测',
   '智能预警',
+  '模拟报告',
+  '审批',
+  '通知消息',
   '系统配置',
+  '数据统计',
 ]
 
 const loading = ref(false)
@@ -139,8 +147,9 @@ async function loadLogs() {
       params.endTime = filters.timeRange[1]
     }
     const data = await operationLogsApi.listOperationLogs(params)
-    logs.value = data.list || []
-    total.value = data.total || 0
+    const page = pageOf(data, pagination.page, pagination.pageSize)
+    logs.value = page.list
+    total.value = page.total
   } catch (error) {
     ElMessage.error(error.message || '加载操作日志失败')
   } finally {

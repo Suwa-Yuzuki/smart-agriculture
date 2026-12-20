@@ -5,6 +5,12 @@ export async function listUsers(params) {
   return data
 }
 
+// 2.0：已认证用户可读取启用普通用户选项（负责人/作业人/采收人）。
+export async function listUserOptions(params) {
+  const { data } = await request.get('/users/options', { params })
+  return data
+}
+
 export async function getUser(id) {
   const { data } = await request.get(`/users/${id}`)
   return data

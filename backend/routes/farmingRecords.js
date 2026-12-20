@@ -1,15 +1,8 @@
 const express = require('express')
 const authenticate = require('../middleware/auth')
-const validate = require('../middleware/validate')
 const { requirePermission } = require('../middleware/permission')
 const asyncHandler = require('../utils/asyncHandler')
 const farmingRecordController = require('../controllers/farmingRecordController')
-const { idParamRule } = require('../middleware/rules')
-const {
-  farmingRecordCreateRules,
-  farmingRecordUpdateRules,
-  farmingRecordListQueryRules,
-} = require('../middleware/businessRules')
 
 const router = express.Router()
 
@@ -17,42 +10,38 @@ router.use(authenticate)
 
 router.get(
   '/',
-  requirePermission('farming-record:view'),
-  farmingRecordListQueryRules(),
-  validate,
+  requirePermission('farming:view'),
   asyncHandler(farmingRecordController.listRecords),
 )
 
 router.post(
   '/',
-  requirePermission('farming-record:create'),
-  ...farmingRecordCreateRules(),
-  validate,
+  requirePermission('farming:manage'),
   asyncHandler(farmingRecordController.createRecord),
+)
+
+// 固定子路径需在 /:id 之前注册
+router.get(
+  '/template-suggestions',
+  requirePermission('farming:view'),
+  asyncHandler(farmingRecordController.templateSuggestions),
 )
 
 router.get(
   '/:id(\\d+)',
-  requirePermission('farming-record:view'),
-  idParamRule(),
-  validate,
+  requirePermission('farming:view'),
   asyncHandler(farmingRecordController.getRecord),
 )
 
 router.put(
   '/:id(\\d+)',
-  requirePermission('farming-record:update'),
-  idParamRule(),
-  ...farmingRecordUpdateRules(),
-  validate,
+  requirePermission('farming:manage'),
   asyncHandler(farmingRecordController.updateRecord),
 )
 
 router.delete(
   '/:id(\\d+)',
-  requirePermission('farming-record:delete'),
-  idParamRule(),
-  validate,
+  requirePermission('farming:manage'),
   asyncHandler(farmingRecordController.deleteRecord),
 )
 

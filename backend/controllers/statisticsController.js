@@ -1,25 +1,23 @@
 const statisticsService = require('../services/statisticsService')
 const { sendSuccess } = require('../utils/response')
 
-async function getEnvironmentTrend(req, res) {
-  sendSuccess(res, await statisticsService.getEnvironmentStatistics(req.query))
+async function getOverview(req, res) {
+  const data = await statisticsService.getStatisticsOverview(req.query, req.user)
+  sendSuccess(res, data)
 }
 
-async function getWarningStatistics(req, res) {
-  sendSuccess(res, await statisticsService.getWarningStatistics(req.query))
+async function getTrend(req, res) {
+  const data = await statisticsService.getStatisticsTrend(req.query, req.user)
+  sendSuccess(res, data)
 }
 
-async function getPlantingAreaStatistics(req, res) {
-  sendSuccess(res, await statisticsService.getPlantingAreaStatistics(req.query))
-}
-
-async function getYieldStatistics(req, res) {
-  sendSuccess(res, await statisticsService.getYieldStatistics(req.query))
+async function getBreakdown(req, res) {
+  const data = await statisticsService.getStatisticsBreakdown(req.query, req.user)
+  sendSuccess(res, data)
 }
 
 module.exports = {
-  getEnvironmentTrend,
-  getWarningStatistics,
-  getPlantingAreaStatistics,
-  getYieldStatistics,
+  getOverview,
+  getTrend,
+  getBreakdown,
 }

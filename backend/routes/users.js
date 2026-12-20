@@ -47,6 +47,11 @@ router.put(
 )
 
 router.get(
+  '/options',
+  asyncHandler(userController.listUserOptions),
+)
+
+router.get(
   '/',
   requireAdminPortal,
   requirePermission('user:view'),

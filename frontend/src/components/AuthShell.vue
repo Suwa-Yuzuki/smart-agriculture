@@ -12,22 +12,22 @@
         <div class="hero-copy">
           <span class="hero-kicker">SMART AGRICULTURE</span>
           <h1>让每一块农田<br />都有数据可依</h1>
-          <p>环境监测、智能预警、种植追溯与数据统计，一站式管理农业生产全过程。</p>
+          <p>农场配置、种植模拟、智能预警、审批报告与数据统计，一站式管理农业模拟生产全过程。</p>
         </div>
 
         <div class="hero-points">
           <div class="hero-point">
             <span>01</span>
             <div>
-              <strong>实时感知</strong>
-              <small>模拟设备持续采集温湿度与光照</small>
+              <strong>按日模拟</strong>
+              <small>模拟引擎按日生成环境观测与灾害事件</small>
             </div>
           </div>
           <div class="hero-point">
             <span>02</span>
             <div>
               <strong>智能预警</strong>
-              <small>阈值判断与预警处理留痕</small>
+              <small>阈值与灾害预警、处理与催办全程留痕</small>
             </div>
           </div>
           <div class="hero-point">

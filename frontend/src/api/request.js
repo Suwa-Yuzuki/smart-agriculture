@@ -9,12 +9,23 @@ const service = axios.create({
   },
 })
 
+const CLIENT_TIME_ZONE = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+  } catch {
+    return ''
+  }
+})()
+
 const SKIP_401_REDIRECT = ['/auth/login', '/auth/register', '/auth/me']
 
 service.interceptors.request.use((config) => {
   const token = getToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+  }
+  if (CLIENT_TIME_ZONE) {
+    config.headers['X-Client-Timezone'] = CLIENT_TIME_ZONE
   }
   return config
 })

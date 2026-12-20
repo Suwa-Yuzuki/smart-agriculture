@@ -1,0 +1,108 @@
+{
+  "generatedAt": "2026-12-20T13:58:00",
+  "referenceVersions": {
+    "A": "A:v1.4",
+    "B": "B:v1.0"
+  },
+  "sources": {
+    "docA": "农作物分类与作物档案参考表（附代表城市气候与灾害统计）.docx",
+    "docB": "农作物农事记录表（1000种作物·按亩用量）.docx"
+  },
+  "counts": {
+    "crop_categories": 100,
+    "crops": 1000,
+    "crop_conditions": 12000,
+    "crop_planting_methods_total": 27042,
+    "crop_planting_methods_general": 1910,
+    "crop_planting_methods_city": 25132,
+    "crop_operation_templates": 8039,
+    "crop_operation_templates_by_type": {
+      "sowing": 1000,
+      "fertilizing": 2938,
+      "irrigation": 2153,
+      "weeding": 1948
+    },
+    "climate_locations_builtin": 29,
+    "climate_season_profiles": 116,
+    "climate_hazard_profiles": 116,
+    "permissions_total": 85,
+    "permissions_by_type": {
+      "menu": 30,
+      "api": 55
+    },
+    "permissions_user_menus": 13,
+    "permissions_admin_menus": 17,
+    "permissions_api": 55,
+    "role_user_permissions": 43,
+    "system_configs": 9
+  },
+  "expected": {
+    "crop_categories": 100,
+    "crops": 1000,
+    "crop_conditions": 12000,
+    "climate_locations_builtin": 29,
+    "climate_season_profiles": 116,
+    "climate_hazard_profiles": 116,
+    "crop_operation_templates": 8039
+  },
+  "notes": [
+    "气候表城市“东莞市”“景洪（西双版纳）”按设计29城市名称规范为“东莞”“景洪”。",
+    "气候表地面气压单位为hPa，按设计单位kPa除以10入库。",
+    "种植方式推荐实际为27042条（通用1910+城市25132），设计4.8估算“约4.1万条”以实际解析为准；不推荐城市不生成记录。",
+    "种植方式城市推荐每个城市仅一个主推荐方式，rank=1；通用方式按文档顺序rank递增。",
+    "农事模板按B表分号条目逐条解析：播种1000、施肥2938、灌溉2153、除草1948，合计8039；含“商品有机肥 500 kg/亩 + 复合肥 20 kg/亩”的多物料施肥条目合并为一行，material 以“+”连接物料、amount_per_mu 为各物料用量之和（520 kg/亩），逐物料明细未单独入库，文档B原文与中间JSON crop_operation_templates.json 可供核对。",
+    "B表“—（由培养料供肥，无需追肥）”等44条无施肥作业说明保留为day_offset=0、amount_per_mu=0的模板；除草amount=0、material=人工/机械除草；播种量全部为空。",
+    "参考数据种子对种植方式推荐使用清空重灌；其他引用表使用自然键UPDATE+INSERT幂等写入。",
+    "文档A中36种水生作物的氧气/二氧化碳条件为不等式表达（如“溶解氧≥5 mg/L”“游离CO₂≤20 mg/L”），已解析为单侧下限/上限并保留mg/L单位与raw_value；其余数值条件均为区间。"
+  ],
+  "numericInequalityConditions": {
+    "count": 72,
+    "byKey": {
+      "oxygen": 36,
+      "co2": 36
+    },
+    "samples": [
+      {
+        "cropName": "莲藕",
+        "conditionKey": "oxygen",
+        "rawValue": "溶解氧≥5 mg/L",
+        "parsed": {
+          "minValue": 5.0,
+          "maxValue": null,
+          "unit": "mg/L"
+        }
+      },
+      {
+        "cropName": "莲藕",
+        "conditionKey": "co2",
+        "rawValue": "游离CO₂≤20 mg/L",
+        "parsed": {
+          "minValue": null,
+          "maxValue": 20.0,
+          "unit": "mg/L"
+        }
+      },
+      {
+        "cropName": "茭白",
+        "conditionKey": "oxygen",
+        "rawValue": "溶解氧≥5 mg/L",
+        "parsed": {
+          "minValue": 5.0,
+          "maxValue": null,
+          "unit": "mg/L"
+        }
+      },
+      {
+        "cropName": "茭白",
+        "conditionKey": "co2",
+        "rawValue": "游离CO₂≤20 mg/L",
+        "parsed": {
+          "minValue": null,
+          "maxValue": 20.0,
+          "unit": "mg/L"
+        }
+      }
+    ]
+  },
+  "anomalies": []
+}

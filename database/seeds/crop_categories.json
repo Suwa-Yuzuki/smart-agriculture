@@ -1,0 +1,802 @@
+[
+  {
+    "sortNo": 1,
+    "name": "禾谷类作物",
+    "description": "以籽粒为主要收获物的禾本科粮食作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 2,
+    "name": "杂粮类作物",
+    "description": "生育期较短、地域适应性较强的谷物杂粮。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 3,
+    "name": "豆类作物",
+    "description": "以成熟干籽粒为主要利用部位的豆科作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 4,
+    "name": "薯芋类作物",
+    "description": "以地下块茎、块根或根茎为主要产品的作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 5,
+    "name": "油料作物",
+    "description": "以种子或果实榨取食用或工业油的作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 6,
+    "name": "糖料作物",
+    "description": "以茎、根或叶片提取糖分或甜味成分的作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 7,
+    "name": "纤维作物",
+    "description": "以种子、韧皮或叶片纤维为主要产品的作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 8,
+    "name": "绿肥与覆盖作物",
+    "description": "用于改良土壤、覆盖地表和保持水土的作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 9,
+    "name": "饲料牧草",
+    "description": "供青饲、青贮、调制干草或放牧的牧草作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 10,
+    "name": "叶菜类",
+    "description": "以嫩叶、叶柄为主要食用部位的蔬菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 11,
+    "name": "结球叶菜类",
+    "description": "以叶球为主要产品，多属十字花科。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 12,
+    "name": "根菜类",
+    "description": "以肉质直根或块根为食用部位的蔬菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 13,
+    "name": "茄果类",
+    "description": "以浆果为主要产品的茄科果菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 14,
+    "name": "瓜类",
+    "description": "以瓠果为主要产品的葫芦科果菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 15,
+    "name": "豆类蔬菜",
+    "description": "以嫩荚、嫩豆粒为食用部位的豆科蔬菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 16,
+    "name": "葱蒜类",
+    "description": "以鳞茎、假茎或叶片为食用部位的葱蒜类蔬菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 17,
+    "name": "食用菌类",
+    "description": "以子实体为栽培产品的食用菌。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 18,
+    "name": "水生蔬菜",
+    "description": "在浅水、湿润泥层或浅塘环境中栽培的蔬菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 19,
+    "name": "芽苗菜类",
+    "description": "利用种子或根茎催生的嫩芽、幼苗类蔬菜。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 20,
+    "name": "仁果类",
+    "description": "果实肉质部分由花托发育而来的仁果果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 21,
+    "name": "核果类",
+    "description": "具硬核、由子房壁发育而成的核果果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 22,
+    "name": "浆果与小浆果",
+    "description": "果实多汁、柔软的浆果及小浆果果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 23,
+    "name": "柑橘类",
+    "description": "芸香科柑橘属为主的常绿果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 24,
+    "name": "热带亚热带水果",
+    "description": "适应高温高湿或热带、亚热带气候的果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 25,
+    "name": "坚果类",
+    "description": "以硬壳坚果或种子为食用部位的果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 26,
+    "name": "特色水果",
+    "description": "柿、猕猴桃、石榴、火龙果等特色果树。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 27,
+    "name": "药用植物",
+    "description": "以根、根茎、花、叶或果实入药的人工栽培植物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 28,
+    "name": "香辛料作物",
+    "description": "以果实、种子、树皮等提供辛香味的作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 29,
+    "name": "香草类",
+    "description": "以鲜叶、嫩茎提供芳香风味的一年或多年生草本。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 30,
+    "name": "茶与饮料作物",
+    "description": "用于制茶、咖啡、可可及酿造饮品的原料作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 31,
+    "name": "野生果树",
+    "description": "收录山葡萄、山桃等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 32,
+    "name": "热带果树",
+    "description": "收录榴莲、山竹等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 33,
+    "name": "亚热带果树",
+    "description": "收录黄皮、橄榄等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 34,
+    "name": "温带果树",
+    "description": "收录酸樱桃、毛樱桃等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 35,
+    "name": "常绿果树",
+    "description": "收录嘉宝果、神秘果等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 36,
+    "name": "野生浆果",
+    "description": "收录蓝靛果、黑加仑等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 37,
+    "name": "野生蔬菜",
+    "description": "收录荠菜、马齿苋等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 38,
+    "name": "食用花类",
+    "description": "收录黄花菜、霸王花等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 39,
+    "name": "木本蔬菜",
+    "description": "收录香椿、枸杞芽等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 40,
+    "name": "竹笋类",
+    "description": "收录毛竹笋、麻竹笋等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 41,
+    "name": "蕨类蔬菜",
+    "description": "收录蕨菜、薇菜等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 42,
+    "name": "野生菌类",
+    "description": "收录松茸、牛肝菌等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 43,
+    "name": "药用根类",
+    "description": "收录桔梗、地黄等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 44,
+    "name": "药用全草类",
+    "description": "收录益母草、鱼腥草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 45,
+    "name": "药用花类",
+    "description": "收录金银花、槐花等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 46,
+    "name": "药用果实种子类",
+    "description": "收录山茱萸、决明子等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 47,
+    "name": "药用皮类",
+    "description": "收录杜仲、厚朴等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 48,
+    "name": "药用真菌类",
+    "description": "收录灵芝、冬虫夏草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 49,
+    "name": "芳香油植物",
+    "description": "收录白兰、柠檬桉等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 50,
+    "name": "香料果实类",
+    "description": "收录豆蔻、红豆蔻等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 51,
+    "name": "香料种子类",
+    "description": "收录芫荽籽、孜然等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 52,
+    "name": "香料树皮类",
+    "description": "收录阴香、香桂等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 53,
+    "name": "香料叶类",
+    "description": "收录咖喱叶、山胡椒叶等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 54,
+    "name": "香料根茎类",
+    "description": "收录姜、高良姜等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 55,
+    "name": "木本香草类",
+    "description": "收录刺山柑、杜松等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 56,
+    "name": "草本香草类",
+    "description": "收录洋甘菊、香蜂草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 57,
+    "name": "茶用植物",
+    "description": "收录大叶苦丁茶、小叶苦丁茶等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 58,
+    "name": "蜜源植物",
+    "description": "收录刺槐、荆条等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 59,
+    "name": "天然色素植物",
+    "description": "收录栀子、苏木等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 60,
+    "name": "橡胶树脂植物",
+    "description": "收录橡胶树、漆树等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 61,
+    "name": "植物源农药",
+    "description": "收录除虫菊、印楝等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 62,
+    "name": "能源植物",
+    "description": "收录麻风树、柳枝稷等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 63,
+    "name": "水生经济作物",
+    "description": "收录芦苇、香蒲等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 64,
+    "name": "草本油料",
+    "description": "收录油莎豆、月见草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 65,
+    "name": "木本油料",
+    "description": "收录油橄榄、文冠果等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 66,
+    "name": "青贮饲料",
+    "description": "收录青贮玉米、青贮大麦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 67,
+    "name": "块根块茎饲料",
+    "description": "收录饲用甘薯、饲用马铃薯等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 68,
+    "name": "水生饲料",
+    "description": "收录水浮莲、水葫芦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 69,
+    "name": "木本饲料",
+    "description": "收录合欢、银合欢等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 70,
+    "name": "豆科绿肥",
+    "description": "收录光叶苕子、蓝花苕子等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 71,
+    "name": "非豆科绿肥",
+    "description": "收录二月兰、肥田萝卜等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 72,
+    "name": "禾本科牧草",
+    "description": "收录鸭茅、无芒雀麦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 73,
+    "name": "豆科牧草",
+    "description": "收录百脉根、红豆草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 74,
+    "name": "草坪草",
+    "description": "收录草地早熟禾、高羊茅等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 75,
+    "name": "固沙植物",
+    "description": "收录梭梭、沙拐枣等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 76,
+    "name": "水土保持植物",
+    "description": "收录马桑、黄荆等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 77,
+    "name": "盐生植物",
+    "description": "收录碱蓬、盐角草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 78,
+    "name": "耐阴作物",
+    "description": "收录黄连、天麻等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 79,
+    "name": "野生纤维作物",
+    "description": "收录罗布麻、芨芨草等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 80,
+    "name": "其他药用植物",
+    "description": "收录白及、半夏等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 81,
+    "name": "攀援作物",
+    "description": "收录栝楼、绞股蓝等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 82,
+    "name": "荒漠经济作物",
+    "description": "收录肉苁蓉、锁阳等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 83,
+    "name": "林下经济作物",
+    "description": "收录林下人参、林下灵芝等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 84,
+    "name": "热带经济作物",
+    "description": "收录香草兰、槟榔等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 85,
+    "name": "亚热带经济作物",
+    "description": "收录香榧、薄壳山核桃等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 86,
+    "name": "温带经济作物",
+    "description": "收录红松、核桃楸等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 87,
+    "name": "寒地作物",
+    "description": "收录寒地水稻、寒地小麦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 88,
+    "name": "高原作物",
+    "description": "收录高原青稞、高原燕麦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 89,
+    "name": "设施栽培作物",
+    "description": "收录设施番茄、设施黄瓜等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 90,
+    "name": "露地栽培作物",
+    "description": "收录露地白菜、露地萝卜等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 91,
+    "name": "越冬作物",
+    "description": "收录越冬小麦、越冬大麦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 92,
+    "name": "高蛋白作物",
+    "description": "收录高蛋白大豆、高蛋白豌豆等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 93,
+    "name": "高淀粉作物",
+    "description": "收录高淀粉玉米、高淀粉马铃薯等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 94,
+    "name": "高油作物",
+    "description": "收录高油大豆、高油花生等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 95,
+    "name": "高纤维作物",
+    "description": "收录高纤维棉花、高纤维苎麻等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 96,
+    "name": "药食同源",
+    "description": "收录芡实、黑豆等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 97,
+    "name": "药用果类",
+    "description": "收录药用苹果、药用梨等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 98,
+    "name": "药用蔬菜",
+    "description": "收录药用白菜、药用甘蓝等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 99,
+    "name": "药用粮谷",
+    "description": "收录药用稻米、药用小麦等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  },
+  {
+    "sortNo": 100,
+    "name": "药用油料",
+    "description": "收录药用油菜、药用花生等10种作物。",
+    "cropCount": 10,
+    "referenceVersion": "A:v1.4",
+    "status": "active"
+  }
+]

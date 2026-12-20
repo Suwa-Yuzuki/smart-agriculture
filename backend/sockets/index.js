@@ -1,5 +1,5 @@
 const { Server } = require('socket.io')
-const { User } = require('../models')
+const { User, Role } = require('../models')
 const { verifyAccessToken } = require('../utils/jwt')
 const logger = require('../utils/logger')
 
@@ -27,6 +27,7 @@ async function authenticateSocket(socket, next) {
     const payload = verifyAccessToken(token)
     const user = await User.findByPk(payload.sub, {
       attributes: ['id', 'username', 'status', 'tokenVersion'],
+      include: [{ model: Role, as: 'roles', attributes: ['code', 'status'] }],
     })
     if (
       !user ||
@@ -35,9 +36,11 @@ async function authenticateSocket(socket, next) {
     ) {
       throw new Error('登录已失效')
     }
+    const activeRoles = (user.roles || []).filter((role) => role.status === 'active')
     socket.data.user = {
       id: user.id,
       username: user.username,
+      isAdmin: activeRoles.some((role) => role.code === 'admin'),
     }
     next()
   } catch (_error) {
@@ -61,7 +64,10 @@ function initSocket(server) {
   })
   ioInstance.use(authenticateSocket)
   ioInstance.on('connection', (socket) => {
-    logger.debug(`Socket connected: ${socket.id} user=${socket.data.user?.username}`)
+    const user = socket.data.user
+    socket.join(`user:${user.id}`)
+    if (user.isAdmin) socket.join('admins')
+    logger.debug(`Socket connected: ${socket.id} user=${user.username}`)
   })
   return ioInstance
 }
@@ -77,8 +83,47 @@ function emit(event, payload) {
   }
 }
 
+function emitToUsers(userIds, event, payload) {
+  if (!ioInstance) return false
+  try {
+    const rooms = [...new Set(userIds.map((id) => `user:${id}`))]
+    const target = rooms.length === 1 ? ioInstance.to(rooms[0]) : ioInstance
+    if (rooms.length > 1) {
+      rooms.forEach((room) => ioInstance.to(room).emit(event, payload))
+    } else {
+      target.emit(event, payload)
+    }
+    return true
+  } catch (error) {
+    logger.error(`Socket.IO 推送 ${event} 失败：${error.message}`)
+    return false
+  }
+}
+
+function emitToUser(userId, event, payload) {
+  if (!ioInstance) return false
+  try {
+    ioInstance.to(`user:${userId}`).emit(event, payload)
+    return true
+  } catch (error) {
+    logger.error(`Socket.IO 推送 ${event} 失败：${error.message}`)
+    return false
+  }
+}
+
+function emitToAdmins(event, payload) {
+  if (!ioInstance) return false
+  try {
+    ioInstance.to('admins').emit(event, payload)
+    return true
+  } catch (error) {
+    logger.error(`Socket.IO 推送 ${event} 失败：${error.message}`)
+    return false
+  }
+}
+
 function emitEnvironmentNew(payload) {
-  return emit('env:new', payload)
+  return emit('environment:new', payload)
 }
 
 function emitWarningNew(payload) {
@@ -112,6 +157,9 @@ module.exports = {
   closeSocket,
   getIO,
   emit,
+  emitToUser,
+  emitToUsers,
+  emitToAdmins,
   emitEnvironmentNew,
   emitWarningNew,
   emitWarningUpdate,

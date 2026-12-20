@@ -18,7 +18,7 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => Boolean(state.token && state.user),
     mustChangePassword: (state) => Boolean(state.user?.mustChangePassword),
     displayName: (state) => state.user?.realName || state.user?.username || '',
-    homePath: (state) => (state.portal === 'admin' ? '/admin/dashboard' : '/user/dashboard'),
+    homePath: (state) => (state.portal === 'admin' ? '/admin/home' : '/user/home'),
     loginPath: (state) => (state.portal === 'admin' ? '/admin/login' : '/login'),
   },
   actions: {
@@ -66,6 +66,10 @@ export const useAuthStore = defineStore('auth', {
     },
     can(permission) {
       return !permission || this.permissions.includes(permission)
+    },
+    canAny(permissions) {
+      if (!Array.isArray(permissions) || permissions.length === 0) return false
+      return permissions.some((permission) => this.permissions.includes(permission))
     },
     hasPortal(portal) {
       return portal === 'admin' ? this.hasAdminPortal : this.hasUserPortal
