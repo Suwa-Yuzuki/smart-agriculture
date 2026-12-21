@@ -10,6 +10,11 @@ export async function createFarmConfigVersion(payload) {
   return data
 }
 
+export async function deleteFarmConfigVersion(id) {
+  const { data } = await request.delete(`/farm-config-versions/${id}`)
+  return data
+}
+
 export async function getFarmConfigVersion(id) {
   const { data } = await request.get(`/farm-config-versions/${id}`)
   return data

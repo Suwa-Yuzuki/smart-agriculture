@@ -1,5 +1,5 @@
 -- =====================================================================
--- 智慧农业信息管理平台 2.0 RBAC、内置用户与系统配置种子
+-- 智慧农业信息管理平台 2.1 RBAC、内置用户与系统配置种子
 -- 生成脚本：database/seeds/build_seeds.py（可重复执行）
 -- 内置角色：admin（全部权限）、user（用户端菜单+普通用户API）
 -- 初始用户：admin / Admin@123456（must_change_password=1）；user1 / User@123456
@@ -143,7 +143,7 @@ DELETE rp FROM `role_permissions` rp JOIN `roles` r ON r.`id` = rp.`role_id` WHE
 INSERT INTO `role_permissions` (`role_id`,`permission_id`,`created_at`) SELECT r.`id`, p.`id`, CURRENT_TIMESTAMP FROM `roles` r CROSS JOIN `permissions` p WHERE r.`code` = 'admin';
 INSERT INTO `role_permissions` (`role_id`,`permission_id`,`created_at`) SELECT r.`id`, p.`id`, CURRENT_TIMESTAMP FROM `roles` r JOIN `permissions` p WHERE r.`code` = 'user' AND p.`code` IN ('user:dashboard','user:simulation','user:farms','user:sim-config','user:batches','user:farming','user:environment','user:warnings','user:reports','user:statistics','user:notifications','user:crops','user:profile','farm:view','farm:create','farm:update','farm:submit','region:manage','farm-config:submit','batch:view','batch:manage','farming:view','farming:manage','harvest:view','harvest:manage','simulation:view','simulation:start','simulation:advance','simulation:finish','simulation:replay','warning:view','warning:handle','report:view','report:edit','report:submit','statistics:view','crop:view','climate:view','profile:view','profile:update','profile:password','dashboard:view','notification:view');
 
--- 6. 系统配置（2.0 键；不再保留 v1 采样周期/模拟开关）
+-- 6. 系统配置（2.1 键；不再保留 v1 采样周期/模拟开关）
 DELETE FROM `system_configs` WHERE `config_key` IN ('simulation_enabled','sampling_interval_seconds');
 DROP TEMPORARY TABLE IF EXISTS `_seed_system_configs`;
 
@@ -153,8 +153,10 @@ INSERT INTO `_seed_system_configs` (`config_key`,`config_value`,`description`) V
 ('warning_reminder_hours','48','预警催办等待时限（小时），默认48'),
 ('env_warning_consecutive_days','3','环境指标连续越限达到该天数后生成阈值预警'),
 ('yield_fluctuation_pct','10','无未处理减产预警时，产量在预计值上下的浮动比例（%）'),
+('handled_loss_min_pct','10','处理预警后单批最小减产比例（%）'),
+('handled_loss_max_pct','30','处理预警后单批最大减产比例（%）'),
 ('unhandled_loss_min_pct','50','存在未处理且影响产量的预警时单批最小减产比例（%）'),
-('unhandled_loss_max_pct','60','存在未处理且影响产量的预警时单批最大减产比例（%）'),
+('unhandled_loss_max_pct','70','存在未处理且影响产量的预警时单批最大减产比例（%）'),
 ('auto_handling_probability_pct','50','自动模式中新预警被随机判定为已处理的概率（%）'),
 ('single_active_batch_enforced','true','为 true 时同一区域只允许一个未采收活动批次'),
 ('generic_variety_terms','地方品种、早熟类型、中熟类型、晚熟类型、早熟品种、中熟品种、晚熟品种、鲜食品种、加工品种、糖用类型','品种泛化词集合，顿号分隔');

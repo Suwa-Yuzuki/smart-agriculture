@@ -34,12 +34,6 @@
             <el-tag :type="farmStatusTag(farm.status)" size="small">
               {{ farmStatusLabel(farm.status) }}
             </el-tag>
-            <el-tag v-if="farm.activeConfigVersionId" type="success" size="small" effect="plain">
-              生效配置 v{{ activeVersionNo || farm.activeConfigVersionId }}
-            </el-tag>
-            <el-tag v-if="latestVersion" :type="configStatusTag(latestVersion.status)" size="small" effect="plain">
-              最新配置：{{ configStatusLabel(latestVersion.status) }}
-            </el-tag>
           </div>
         </div>
         <div class="hero-actions">
@@ -97,15 +91,6 @@
         title="农场已停用，不可新增区域、批次或开始模拟，历史数据保留"
         class="hero-alert"
       />
-      <el-alert
-        v-if="configLocked"
-        type="warning"
-        :closable="false"
-        show-icon
-        :title="configLockedMessage"
-        class="hero-alert"
-      />
-
       <div class="info-grid">
         <div>
           <span>负责人</span>
@@ -153,7 +138,7 @@
             <div>
               <strong>区域</strong>
               <small>
-                区域面积累计不得超过农场总面积；新增区域时自动生成“作物(品种)”显示名，同一作物重复选择按 [A区]、[B区] 顺延。
+                区域面积累计不得超过农场总面积；同一农场内区域按创建顺序统一显示为 A区、B区、C区……，不因作物是否重名而省略区号。
               </small>
             </div>
             <el-tooltip :disabled="!addRegionDisabledReason" :content="addRegionDisabledReason" placement="top">
@@ -363,7 +348,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, ArrowLeft, ArrowUp, Plus } from '@element-plus/icons-vue'
 import * as cropsApi from '@/api/crops'
-import * as farmConfigVersionsApi from '@/api/farmConfigVersions'
 import * as farmRegionsApi from '@/api/farmRegions'
 import * as farmsApi from '@/api/farms'
 import * as plantingBatchesApi from '@/api/plantingBatches'
@@ -380,8 +364,6 @@ import {
   CONDITION_KEYS,
   approvalStatusLabel,
   approvalStatusTag,
-  configStatusLabel,
-  configStatusTag,
   farmStatusLabel,
   farmStatusTag,
   formatRangeValue,
@@ -410,12 +392,9 @@ const areaInfo = reactive({
   usedArea: 0,
   remainingArea: 0,
   regionsCount: 0,
-  hasPendingVersion: false,
 })
 const regions = ref([])
 const batches = ref([])
-const latestVersion = ref(null)
-const activeVersionNo = ref('')
 
 const regionDialogVisible = ref(false)
 const editingRegion = ref(null)
@@ -446,29 +425,17 @@ const canSubmitFarmNow = computed(
   () => farm.value?.approvalStatus === 'draft' || farm.value?.approvalStatus === 'rejected',
 )
 
-const configLocked = computed(() => {
-  const status = latestVersion.value?.status
-  return status === 'pending' || status === 'rejected'
-})
-const configLockedMessage = computed(() =>
-  latestVersion.value?.status === 'pending'
-    ? '最新配置版本正在审批中，配置已锁定，不可修改区域、阈值或开始模拟。'
-    : '最新配置版本已被驳回，配置锁定且不可开始模拟；请调整配置生成新版本并重新提交。',
-)
-
 const regionLocked = computed(
   () =>
     !canManageRegion.value ||
     farm.value?.approvalStatus !== 'approved' ||
-    farm.value?.status !== 'active' ||
-    configLocked.value,
+    farm.value?.status !== 'active',
 )
 
 const addRegionDisabledReason = computed(() => {
   if (!canManageRegion.value) return '当前账号缺少区域管理权限'
   if (farm.value?.approvalStatus !== 'approved') return '农场审批通过后才能新增区域'
   if (farm.value?.status !== 'active') return '农场已停用，不可新增区域'
-  if (configLocked.value) return configLockedMessage.value
   const remaining = Number(areaInfo.remainingArea || 0)
   if (remaining <= 0) return '剩余面积为 0 亩，不可继续新增区域'
   return ''
@@ -571,7 +538,6 @@ async function loadArea() {
       usedArea: info.usedArea ?? 0,
       remainingArea: info.remainingArea ?? 0,
       regionsCount: info.regionsCount ?? regions.value.length,
-      hasPendingVersion: Boolean(info.hasPendingVersion),
     })
   } catch {
     // 面积接口失败时使用列表数据估算。
@@ -636,30 +602,12 @@ async function loadBatches() {
   }
 }
 
-async function loadLatestVersion() {
-  try {
-    const data = await farmConfigVersionsApi.listFarmConfigVersions({
-      farmId: route.params.id,
-      page: 1,
-      pageSize: 20,
-    })
-    const versions = listOf(data).sort((a, b) => Number(b.versionNo || 0) - Number(a.versionNo || 0))
-    latestVersion.value = versions[0] || null
-    const active = versions.find(
-      (version) => String(version.id) === String(farm.value?.activeConfigVersionId),
-    )
-    activeVersionNo.value = active?.versionNo ?? ''
-  } catch {
-    latestVersion.value = null
-  }
-}
-
 async function loadAll({ silent = false } = {}) {
   if (!silent) loading.value = true
   loadError.value = ''
   try {
     await loadFarm()
-    await Promise.all([loadRegions(), loadBatches(), loadLatestVersion()])
+    await Promise.all([loadRegions(), loadBatches()])
     await loadArea()
   } catch (error) {
     if (!silent) loadError.value = error.message || '加载农场详情失败'
@@ -683,7 +631,7 @@ function openCreateRegion() {
 
 function openEditRegion(region) {
   if (regionLocked.value) {
-    ElMessage.warning(configLocked.value ? configLockedMessage.value : '当前状态不可编辑区域')
+    ElMessage.warning('当前状态不可编辑区域')
     return
   }
   editingRegion.value = region
@@ -692,7 +640,7 @@ function openEditRegion(region) {
 
 function openBatchDialog(region) {
   if (regionLocked.value) {
-    ElMessage.warning(configLocked.value ? configLockedMessage.value : '当前状态不可创建批次')
+    ElMessage.warning('当前状态不可创建批次')
     return
   }
   batchRegion.value = region
@@ -772,7 +720,7 @@ async function submitFarm() {
   if (!farm.value) return
   try {
     await ElMessageBox.confirm(
-      `确定提交农场“${farm.value.name}”的审批申请吗？提交后农场与配置将锁定，审批期间不可修改。`,
+      `确定提交农场“${farm.value.name}”的审批申请吗？提交后农场信息将锁定，审批期间不可修改。`,
       '提交农场审批',
       { type: 'warning', confirmButtonText: '提交审批', cancelButtonText: '取消' },
     )
@@ -824,7 +772,6 @@ watch(
       farm.value = null
       regions.value = []
       batches.value = []
-      latestVersion.value = null
       loadAll()
     }
   },

@@ -6,6 +6,7 @@ const {
   FarmConfigVersion,
   FarmConfigRegion,
   FarmRegion,
+  Crop,
   SimulationReport,
   User,
   ClimateLocation,
@@ -13,6 +14,7 @@ const {
 const AppError = require('../utils/AppError')
 const farmConfigService = require('./farmConfigService')
 const farmService = require('./farmService')
+const simulationPlanService = require('./simulationPlanService')
 const notificationService = require('./notificationService')
 const { parsePagination } = require('../utils/pagination')
 const { parseOptionalTimeRange } = require('../utils/timeRange')
@@ -22,6 +24,7 @@ const {
   APPROVAL_REQUEST_TYPES,
   APPROVAL_TARGET_TYPES,
   APPROVAL_STATUSES,
+  PLANTING_METHOD_LABELS,
   toNumberOrNull,
 } = require('../utils/farmConstants')
 const { emitToAdmins, emitToUser } = require('../sockets')
@@ -29,6 +32,7 @@ const { emitToAdmins, emitToUser } = require('../sockets')
 const REQUEST_TYPE_LABELS = {
   farm_application: '农场申请',
   farm_config: '配置版本',
+  simulation_approval: '模拟审批',
   report_review: '报告审核',
 }
 const APPROVAL_STATUS_LABELS = {
@@ -40,6 +44,7 @@ const APPROVAL_STATUS_LABELS = {
 const EXPECTED_TARGET_TYPES = {
   farm_application: 'farm',
   farm_config: 'farm_config_version',
+  simulation_approval: 'farm',
   report_review: 'simulation_report',
 }
 const REVIEW_ACTION_ALIASES = {
@@ -133,6 +138,7 @@ async function createApprovalRequest({
   targetId,
   farmId = null,
   submittedBy,
+  fingerprint = null,
   transaction,
 }) {
   if (!APPROVAL_REQUEST_TYPES.includes(requestType)) {
@@ -150,6 +156,13 @@ async function createApprovalRequest({
     farmId === null || farmId === undefined
       ? null
       : normalizePositiveId(farmId, '农场ID')
+  const normalizedFingerprint =
+    fingerprint === null || fingerprint === undefined || fingerprint === ''
+      ? null
+      : String(fingerprint)
+  if (normalizedFingerprint && normalizedFingerprint.length > 64) {
+    throw badRequest('审批指纹不能超过64个字符')
+  }
 
   const pending = await ApprovalRequest.findOne({
     where: { targetType, targetId: normalizedTargetId, status: 'pending' },
@@ -172,6 +185,7 @@ async function createApprovalRequest({
       submittedBy: normalizedSubmittedBy,
       submittedAt: new Date(),
       status: 'pending',
+      fingerprint: normalizedFingerprint,
     },
     { transaction },
   )
@@ -272,6 +286,49 @@ async function buildTargetContext(approvals) {
     })
     rows.forEach((row) => farmRegionCounts.set(Number(row.farmId), Number(row.count)))
   }
+  const farmRegionRows = farmIds.size
+    ? await FarmRegion.findAll({
+        where: { farmId: { [Op.in]: [...farmIds] }, status: 'active' },
+        attributes: ['id', 'farmId', 'cropId', 'displayName', 'area', 'plantingMethod', 'status'],
+        order: [
+          ['id', 'ASC'],
+        ],
+      })
+    : []
+  const cropIds = [
+    ...new Set(
+      farmRegionRows
+        .map((row) => row.cropId)
+        .filter((id) => id !== null && id !== undefined)
+        .map(Number),
+    ),
+  ]
+  const cropRows = cropIds.length
+    ? await Crop.findAll({
+        where: { id: { [Op.in]: cropIds } },
+        attributes: ['id', 'name', 'variety'],
+      })
+    : []
+  const cropMap = new Map(cropRows.map((row) => [Number(row.id), row]))
+  const planRegionsByFarm = new Map()
+  for (const row of farmRegionRows) {
+    const farmKey = Number(row.farmId)
+    if (!planRegionsByFarm.has(farmKey)) planRegionsByFarm.set(farmKey, [])
+    const crop = cropMap.get(Number(row.cropId)) || null
+    planRegionsByFarm.get(farmKey).push({
+      id: Number(row.id),
+      cropId: row.cropId == null ? null : Number(row.cropId),
+      cropName: crop?.name || null,
+      variety: crop?.variety || null,
+      displayName: row.displayName,
+      area: toNumberOrNull(row.area),
+      plantingMethod: row.plantingMethod || null,
+      plantingMethodLabel: row.plantingMethod
+        ? PLANTING_METHOD_LABELS[row.plantingMethod] || row.plantingMethod
+        : null,
+      status: row.status,
+    })
+  }
 
   const targetMap = new Map()
   const farmSummaryCache = new Map()
@@ -300,6 +357,7 @@ async function buildTargetContext(approvals) {
       activeConfigVersionId: farm.activeConfigVersionId ?? null,
       latestVersionStatus: latest?.status ?? null,
       regionsCount: farmRegionCounts.get(key) ?? 0,
+      regions: planRegionsByFarm.get(key) || [],
       createdAt: toZonedIsoString(farm.createdAt),
       updatedAt: toZonedIsoString(farm.updatedAt),
     }
@@ -402,6 +460,7 @@ function composeApprovalItems(approvals, context) {
       reviewerName,
       reviewedAt: toZonedIsoString(plain.reviewedAt),
       comment: plain.comment ?? null,
+      fingerprint: plain.fingerprint ?? null,
       createdAt: toZonedIsoString(plain.createdAt),
       updatedAt: toZonedIsoString(plain.updatedAt),
       farm: farm
@@ -415,6 +474,7 @@ function composeApprovalItems(approvals, context) {
           }
         : null,
       target,
+      regions: target?.regions || farm?.regions || [],
     }
   })
 }
@@ -441,7 +501,12 @@ async function buildApprovalCounts() {
   statusRows.forEach((row) => {
     byStatus[row.status] = Number(row.count)
   })
-  const pendingByType = { farm_application: 0, farm_config: 0, report_review: 0 }
+  const pendingByType = {
+    farm_application: 0,
+    farm_config: 0,
+    simulation_approval: 0,
+    report_review: 0,
+  }
   pendingTypeRows.forEach((row) => {
     pendingByType[row.requestType] = Number(row.count)
   })
@@ -452,9 +517,11 @@ async function buildApprovalCounts() {
     // 前端审批卡片按 requestType 直接读取待办数，同时提供 pending_ 前缀兼容键。
     farm_application: pendingByType.farm_application,
     farm_config: pendingByType.farm_config,
+    simulation_approval: pendingByType.simulation_approval,
     report_review: pendingByType.report_review,
     pending_farm_application: pendingByType.farm_application,
     pending_farm_config: pendingByType.farm_config,
+    pending_simulation_approval: pendingByType.simulation_approval,
     pending_report_review: pendingByType.report_review,
   }
 }
@@ -468,6 +535,10 @@ async function listApprovals(user, query = {}) {
       throw badRequest('审批类型不正确')
     }
     where.requestType = query.requestType
+  } else {
+    // 2.1 起审批中心不再产生配置版本审批待办；历史 farm_config 记录仅供审计追溯，
+    // 默认列表不再展示，显式按 requestType 查询时仍可访问。
+    where.requestType = { [Op.ne]: 'farm_config' }
   }
   if (query.status) {
     if (!APPROVAL_STATUSES.includes(query.status)) {
@@ -793,6 +864,81 @@ async function reviewFarmConfig(approval, version, farm, action, comment, transa
   )
 }
 
+async function reviewSimulationApproval(
+  approval,
+  farm,
+  payload,
+  action,
+  comment,
+  transaction,
+  adminId,
+) {
+  void payload
+  if (action === 'void') {
+    throw badRequest('模拟审批仅支持通过或驳回')
+  }
+  if (approval.status !== 'pending') {
+    throw conflict('该模拟审批已处理', { status: approval.status })
+  }
+  if (action === 'approve') {
+    const current = await simulationPlanService.getCurrentPlanFingerprint(farm.id, {
+      transaction,
+    })
+    if (!approval.fingerprint || approval.fingerprint !== current.fingerprint) {
+      throw conflict('区域种植方式或农场气候已变化，请提示申请人重新提交模拟审批', {
+        approvalId: Number(approval.id),
+      })
+    }
+    await approval.update(
+      {
+        status: 'approved',
+        reviewedBy: adminId,
+        reviewedAt: new Date(),
+        comment: comment ?? null,
+      },
+      { transaction },
+    )
+    return createResultNotifications(
+      [approval.submittedBy, farm.ownerUserId],
+      {
+        type: 'approval_result',
+        title: '模拟前置审批已通过',
+        content: truncateText(
+          `农场「${farm.name}」的模拟前置审批已通过，可继续开始时间模拟。`,
+          1000,
+        ),
+        targetType: 'farm',
+        targetId: farm.id,
+      },
+      transaction,
+    )
+  }
+  if (!comment) throw badRequest('驳回必须填写原因')
+  await approval.update(
+    {
+      status: 'rejected',
+      reviewedBy: adminId,
+      reviewedAt: new Date(),
+      comment,
+    },
+    { transaction },
+  )
+  return createResultNotifications(
+    [approval.submittedBy, farm.ownerUserId],
+    {
+      type: 'approval_result',
+      title: '模拟前置审批被驳回',
+      content: truncateText(
+        `农场「${farm.name}」的模拟前置审批被驳回，原因：${comment}。可修改区域种植方式后重新提交。`,
+        1000,
+      ),
+      targetType: 'farm',
+      targetId: farm.id,
+    },
+    transaction,
+  )
+}
+
 async function reviewApproval(approvalIdInput, payload = {}, user) {
   farmConfigService.ensureAdminRole(user, '仅管理员可审核审批')
   const approvalId = normalizePositiveId(approvalIdInput, '审批ID')
@@ -858,6 +1004,42 @@ async function reviewApproval(approvalIdInput, payload = {}, user) {
         throw conflict('审批记录与目标农场不一致')
       }
       notifications = await reviewFarmApplication(
+        approval,
+        farm,
+        payload,
+        action,
+        comment,
+        transaction,
+        adminId,
+      )
+      return { approval, notifications }
+    }
+
+    if (initial.requestType === 'simulation_approval') {
+      farm = await Farm.findByPk(initial.targetId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!farm) throw new AppError(40401, '目标农场不存在', 404)
+      approval = await ApprovalRequest.findByPk(approvalId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      if (!approval) throw new AppError(40401, '审批记录不存在', 404)
+      if (approval.status !== 'pending') {
+        throw conflict('该审批已处理', {
+          status: approval.status,
+          reviewedBy: approval.reviewedBy ?? null,
+          reviewedAt: toZonedIsoString(approval.reviewedAt),
+        })
+      }
+      if (
+        approval.farmId != null &&
+        Number(approval.farmId) !== Number(farm.id)
+      ) {
+        throw conflict('审批记录与目标农场不一致')
+      }
+      notifications = await reviewSimulationApproval(
         approval,
         farm,
         payload,

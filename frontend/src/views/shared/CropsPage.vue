@@ -296,7 +296,7 @@
           </el-checkbox>
         </el-checkbox-group>
         <p class="form-tip">
-          保存后写入 reference_version。被区域、配置版本或批次引用的作物不可删除，可停用；历史批次与配置不受主数据更新影响。
+          保存后写入 reference_version。被区域、唯一配置或批次引用的作物不可删除，可停用；历史批次与配置不受主数据更新影响。
         </p>
       </el-form>
       <template #footer>
@@ -668,7 +668,7 @@ async function saveCrop() {
 async function deleteCrop(row) {
   try {
     await ElMessageBox.confirm(
-      `确定删除作物“${row.name}”吗？被区域、配置版本或批次引用的作物不可删除，可改为停用。`,
+      `确定删除作物“${row.name}”吗？被区域、唯一配置或批次引用的作物不可删除，可改为停用。`,
       '删除作物',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )

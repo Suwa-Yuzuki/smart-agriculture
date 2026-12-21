@@ -1,6 +1,8 @@
-# 智慧农业信息管理平台 2.0
+# 智慧农业信息管理平台 2.1
 
 基于 Vue 3 与 Node.js 的智慧农业信息管理平台（专科毕业设计）。2.0 版本从“设备定时采样 + 阈值预警”重构为“农场配置版本 → 批次与农事 → 按日时间推进 → 自然/阈值预警 → 模拟报告审核 → 自动采收与统计”的完整业务闭环，包含用户端与管理端两个入口。
+
+2.1 是在 2.0 基础上的小版本更新：在不新增业务表的前提下，将“多配置版本/配置版本审批”收口为“每个农场唯一配置”，增加模拟前置审批、唯一外部气候侦测器与每区域侦测器、自动时间模拟与暂停/继续/修改生长周期/重置、灾害预警忽略后的再次提醒与灾害日锁定，并同步调整产量区间、批次可采收状态、环境监测范围与农事自动填报。引擎算法版本为 `sim-2.1.0`。
 
 - 4 个主工作台：农场环境模拟与生长周期、种植模拟与环境配置、智能预警管理、农业数据统计分析
 - 3 个数据视图：种植批次管理、农事与采收管理、环境监测数据管理
@@ -10,21 +12,21 @@
 
 - 前端：Vue 3、Vite 5、Vue Router 4、Pinia 2、Element Plus、ECharts 5、Socket.IO Client、Axios
 - 后端：Node.js、Express 4、Sequelize 6、MySQL 8.0+、Socket.IO、JWT、bcryptjs
-- 数据库：`smart_agriculture_v2`（2.0 的 32 张业务表；旧库 `smart_agriculture` 保留不动）
+- 数据库：`smart_agriculture_v2`（2.1 的 32 张业务表；旧库 `smart_agriculture` 保留不动）
 - 部署形态：单实例 Node.js 进程，REST + Socket.IO + 进程内模拟 Worker；不引入 Redis/MQ
 
 ## 目录结构
 
 ```text
 smart-agriculture/
-├── frontend/          # Vue 3 前端（2.0 页面、路由、API 与共享组件）
+├── frontend/          # Vue 3 前端（2.1 页面、路由、API 与共享组件）
 ├── backend/           # Express 后端（32 表模型、业务服务、Socket.IO、模拟引擎）
-├── database/          # 2.0 数据库结构与 A/B/气候/RBAC 种子
+├── database/          # 2.1 数据库结构与 A/B/气候/RBAC 种子
 │   ├── smart_agriculture_v2.sql
 │   ├── schema_v2.sql
 │   ├── seed_rbac.sql / seed_reference.sql
 │   └── seeds/
-├── docs/              # 2.0 需求规格说明书、使用说明、系统设计图集、参考表 A/B
+├── docs/              # 2.0 需求/设计文档、2.1 更新日志、参考表 A/B
 ├── design/            # 2.0 概要设计说明书、8 张设计图与数据库设计资料
 ├── 模拟记录/          # 第一次、第二次端到端模拟记录与截图
 ├── 访问日志/          # 运行时生成：按客户端 IP 归档的访问日志（本机/各 IP 文件夹）
@@ -35,43 +37,48 @@ smart-agriculture/
 └── README.md
 ```
 
-## 2.0 核心能力
+## 2.1 核心能力
 
-### 农场、区域与配置版本
+### 农场、区域与唯一配置
 
-- 用户先创建农场草稿并提交，管理员通过后生成 v1 空草稿配置版本；可在草稿中维护区域、种植方式、12 项阈值与模拟侦测器。
-- 区域按作物品种、泛化词和 `[A区]` 后缀自动命名；面积受农场总面积约束；启用单活动批次约束时同一区域只能有一个 planned/growing 批次。
-- 用户提交配置版本后生成审批记录；管理员通过并更新 `active_config_version_id` 后，才允许创建批次和开始模拟。
-- 管理员配置采用“创建草稿 → 编辑 → 管理员提交直接生效”的混合流程；直接编辑已生效/已驳回的最新版本时，系统复制生成新版本，旧版本保留。pending 版本始终阻塞新的配置修改。
-- 配置接口同时支持管理员传入 `directApprove=true` 直接生成已生效版本；前端配置页默认使用“草稿 → 管理员提交直接生效”的可见流程，保证批量编辑区域/阈值后再应用。
+- 管理员新建农场时直接建立唯一生效配置；普通用户新建农场草稿并提交，管理员审批通过后建立唯一生效配置，不再生成“v1 空草稿”或“配置版本待审批”。
+- 每个农场仅维护一份配置，前端不再显示版本号、版本状态、版本审批，也不提供“创建版本/提交版本”；区域、12 项阈值与侦测器修改直接作用于该唯一配置。配置只能在无活动模拟运行时维护。
+- 区域按创建顺序固定追加 `[A区]`、`[B区]`、`[C区]`，与作物是否重名无关；面积受农场总面积约束；启用单活动批次约束时同一区域只能有一个 planned/growing/harvestable 批次。
+- 删除当前配置要求农场没有种植批次和历史模拟运行记录；删除后不会自动生成新版本，需要时由用户手动重新创建。
 
-### 模拟运行与按日引擎
+### 模拟前置、时间推进与按日引擎
 
-- 运行启动时固化配置版本、气候快照、批次快照、随机种子和算法版本 `sim-2.0.0`。
+- 开始模拟前需满足：农场审批通过且存在唯一配置；所有区域已填写种植方式；至少存在一个 planned/growing 批次；农场配置 1 个外部气候侦测器且每个非露天区域配置 1 个区域模拟侦测器；最近一次模拟前置审批已通过且区域种植方案指纹未变化。区域或农场气候发生变化后审批自动失效，需要重新提交。
+- 外部气候侦测器每农场最多 1 个，自动覆盖全部指标；每个非露天区域最多 1 个区域模拟侦测器；露天区域不允许新增区域侦测器；侦测器编码和名称留空时自动生成。
+- 用户端开始模拟时只需填写生长周期（天）与随机种子，运行默认为自动时间推进；支持暂停、继续、暂停时修改生长周期、重置模拟。模拟过程中离开页面或刷新会自动请求暂停并保留进度，返回后可继续。
+- 运行启动时固化唯一配置、气候快照、批次快照、随机种子和算法版本 `sim-2.1.0`。
 - 输入文档 A 的 29 个城市四季气候与六类灾害概率；按季节-年份抽样灾害事件，提前 5 天生成预警；外部环境不虚构湿度和光照，受控环境不生成降雨量。
-- 环境阈值预警按区域阈值与连续越限（默认 3 天）生成；人工气候和无土栽培免疫自然灾害/外部环境，设施栽培仍受影响。
-- 支持手动推进（每次 1—5 天，遇新预警可提前停止）、自动 Worker 推进、暂停/继续/切换模式、主动结束和 seed 复算；运行结束统一将 pending 预警转为 unhandled 并生成唯一报告草稿。
-- 产量按“未处理且影响产量的预警取最大减产率、不叠加”或 ±10% 浮动计算；依据启动时快照，不受之后主数据修改影响。
+- 环境阈值预警按区域阈值与连续越限（默认 3 天）生成；人工气候和无土栽培免疫自然灾害/外部环境，设施栽培仍受影响。环境观测严格按外部/区域侦测器门控生成，监测列表可按 `environmentScope=external|facility` 分别查看露天环境与设施环境。
+- 新预警不再自动处理，全部以 pending 生成；用户忽略后状态为 unhandled。自然灾害预警在提前 5 天生成后，若用户忽略，将在灾害发生日前一天（D-1）再次提醒并可再次处理；仍为 pending 的预警到达灾害发生日自动转为 unhandled 并锁定，之后不可再处理。D-1 仍存在未处理自然灾害预警时，管理端收到催办通知。
+- 运行推进期间按文档 B 自动为批次填报农事记录（`source_type=simulation`、`simulation_run_id`）；重置运行会清理本次运行生成的环境观测、预警、自动填报农事与批次快照，并将参与本次运行的批次恢复为 planned。
+- 生长状态：planned / growing / harvestable / harvested。有效生长周期使用运行生长周期（自动运行的目标天数或手动运行的已推进天数）；超过批次启动时固化的作物生长周期时标为 harvestable，否则为 growing。运行结束只对 harvestable 批次估算调整产量；报告审核通过后仅 harvestable 批次变为 harvested 并生成自动采收。
+- 产量按“已处理预警取 10%—30%、未处理且影响产量的预警取 50%—70% 的最大减产率、不叠加”或 ±10% 浮动计算；依据启动时快照，不受之后主数据修改影响。
 
 ### 报告、审批与自动采收
 
 - 报告生命周期：`draft → pending_review → approved / rejected / voided`。已提交后内容冻结；已驳回可补充摘要后重新提交；已通过和已作废为终态。
 - 报告审核处理采收冲突：已有人工/历史自动采收时需逐批选择 `merge` 或 `append`，否则返回 409 冲突清单。
-- 审核通过后对报告内全部批次按“批次 + 运行”生成/更新自动采收（`source=simulation`），不以是否达到预计采收日期为条件；批次状态置 harvested，风险状态保留运行结果。
+- 审核通过后仅对报告内 `harvestable` 批次按“批次 + 运行”生成/更新自动采收（`source=simulation`），生长中批次不采收；可采收批次状态置 harvested，风险状态保留运行结果。
 - 用户不能销毁已生成报告；仅管理员可物理销毁本人或管理端发起的草稿，销毁后运行置 voided，纠错另起运行。
 
 ### 其它模块
 
 - 作物与气候：100 个分类、1000 条作物、12000 条适种条件、27042 条通用/城市种植方式推荐、8039 条文档 B 农事模板、29 个内置城市四季气候与六类灾害概率。
-- 预警管理：待处理预警手动处理/不处理，管理员超时催办；支持 5 天前置自然灾害预警和阈值连续越限预警。
+- 预警管理：新预警统一为 pending，由用户手动处理/忽略；支持 5 天前置自然灾害预警、阈值连续越限预警、忽略后 D-1 再次提醒、灾害日锁定及管理员催办。
 - 通知与实时通信：审批、报告、催办等业务通知；Socket.IO 使用 JWT 鉴权，按 `user:{id}` / `admins` 房间定向推送。
+- 仪表盘与审批中心：管理端首页展示待审模拟前置审批；审批中心分为农场申请、模拟审批、报告审核，模拟审批详情展示区域及种植方式。
 - 统计与首页：统计只读取已通过报告、采收、农事、预警等业务数据；用户仅本人农场，管理员可查看全部并筛选。
 - 旧设备、采样周期、阈值独立配置、种植计划等 v1 路由不再挂载；v1 数据库与旧文件保留作历史参考。
 
 ## 数据库与参考数据
 
-- [`database/smart_agriculture_v2.sql`](database/smart_agriculture_v2.sql)：2.0 结构 + 全部种子，可重复执行。
-- [`database/schema_v2.sql`](database/schema_v2.sql)：32 张表结构（69 个外键）。
+- [`database/smart_agriculture_v2.sql`](database/smart_agriculture_v2.sql)：2.1 结构 + 全部种子，可重复执行。
+- [`database/schema_v2.sql`](database/schema_v2.sql)：32 张表结构（70 个外键）。
 - [`database/seeds/`](database/seeds/)：A/B、气候、权限与验证数据；含解析脚本、JSON 中间文件和种子说明。
 
 实际导入规模：
@@ -91,7 +98,7 @@ smart-agriculture/
 
 ### 一键启动（Windows）
 
-配置好 MySQL 并导入 2.0 数据库后，直接双击项目根目录的 [`start-all.bat`](start-all.bat)。脚本会：
+配置好 MySQL 并导入 2.1 数据库后，直接双击项目根目录的 [`start-all.bat`](start-all.bat)。脚本会：
 
 - 检查 Node.js/npm，缺失时安装前后端依赖；
 - 缺少 `.env` 时从 `.env.example` 复制；
@@ -135,11 +142,21 @@ netsh advfirewall firewall add rule name="SmartAgriculture2.0-LAN-5173" dir=in a
 
 ### 1. 准备数据库
 
-要求 MySQL 8.0+、Node.js 18 LTS 及以上。以下命令会把 2.0 结构和种子导入 `smart_agriculture_v2`（不删除旧库 `smart_agriculture`）：
+要求 MySQL 8.0+、Node.js 18 LTS 及以上。以下命令会把 2.1 结构和种子导入 `smart_agriculture_v2`（不删除旧库 `smart_agriculture`）：
 
 ```powershell
 mysql -u root -p --default-character-set=utf8mb4 < database/smart_agriculture_v2.sql
 ```
+
+从 2.0 升级已有数据库时，先备份 `smart_agriculture_v2`，再执行：
+
+```powershell
+cd backend
+npm install
+npm run migrate:2.1
+```
+
+迁移脚本会补充 2.1 字段与枚举、将侦测器收口为每区域 0/1 个和每农场 0/1 个外部气候侦测器、补齐已处理预警产量区间配置、清理未被历史运行/审批引用的冗余配置版本，并将现有区域显示名按创建顺序统一为 `[A区]/[B区]/[C区]`（同时同步配置快照）。
 
 数据库连接配置位于 `backend/.env`：
 
@@ -166,7 +183,7 @@ npm run dev
 GET http://127.0.0.1:3000/api/health
 ```
 
-模拟 Worker 由 `simulationRunService` 加载时自动启动，并在启动时扫描 `running` 且 `mode=auto` 的运行继续推进；测试时可用环境变量 `SIMULATION_WORKER_DISABLED=true` 关闭。
+模拟 Worker 由 `simulationRunService` 加载时自动启动，并在启动时扫描 `running` 且 `mode=auto` 的运行继续推进；每个模拟日默认间隔 1000ms，便于观察进度并在预警弹窗出现时暂停/处理，可通过环境变量 `SIMULATION_STEP_INTERVAL_MS` 调整（测试可设为 0），测试时可用环境变量 `SIMULATION_WORKER_DISABLED=true` 关闭。
 
 ### 3. 启动前端
 
@@ -199,8 +216,8 @@ npm run lint
 
 - 后端路由同时校验 JWT、角色、权限码和农场归属；普通用户只能访问本人农场，管理员可访问全部。
 - 权限码示例：`farm:view`、`farm:create`、`region:manage`、`farm-config:submit`、`simulation:start`、`simulation:advance`、`warning:handle`、`report:submit`、`report:review`、`approval:review`、`statistics:view`、`data:view-all`。
-- REST 接口按主题挂载：`/api/auth`、`/api/system`、`/api/users`、`/api/roles`、`/api/permissions`、`/api/crop-categories`、`/api/crops`、`/api/climate-locations`、`/api/farms`、`/api/farm-regions`、`/api/farm-config-versions`、`/api/approvals`、`/api/planting-batches`、`/api/farming-records`、`/api/harvest-records`、`/api/simulation-runs`、`/api/simulation-reports`、`/api/warnings`、`/api/environment-observations`、`/api/statistics`、`/api/dashboard`、`/api/notifications`、`/api/system-configs`、`/api/operation-logs`。
-- Socket.IO 事件：`approval:update`、`simulation:progress`、`simulation:completed`、`warning:new`、`warning:update`、`warning:handled`、`warning:reminded`、`report:submitted`、`report:reviewed`、`notification:new`。
+- REST 接口按主题挂载：`/api/auth`、`/api/system`、`/api/users`、`/api/roles`、`/api/permissions`、`/api/crop-categories`、`/api/crops`、`/api/climate-locations`、`/api/farms`、`/api/farm-regions`、`/api/farm-config-versions`、`/api/approvals`、`/api/planting-batches`、`/api/farming-records`、`/api/harvest-records`、`/api/simulation-runs`、`/api/simulation-reports`、`/api/warnings`、`/api/environment-observations`、`/api/statistics`、`/api/dashboard`、`/api/notifications`、`/api/system-configs`、`/api/operation-logs`。2.1 新增或调整的接口包括：`GET /api/farms/:id/simulation-readiness`、`POST /api/farms/:id/simulation-approval`、`POST /api/simulation-runs/:id/pause|resume|reset`、`PATCH /api/simulation-runs/:id/duration`、`DELETE /api/farm-config-versions/:id`。
+- Socket.IO 事件：`approval:update`、`simulation:progress`、`simulation:completed`、`warning:new`、`warning:update`、`warning:handled`、`warning:reminded`、`warning:repopup`、`report:submitted`、`report:reviewed`、`notification:new`。
 - 详细接口与字段见 [`design/智慧农业信息管理平台-概要设计说明书-v2.0.docx`](design/智慧农业信息管理平台-概要设计说明书-v2.0.docx) 第 5 章；环境观测/统计/首页字段说明见 [`docs/环境观测-统计-首页接口字段说明-v2.0.md`](docs/环境观测-统计-首页接口字段说明-v2.0.md)。
 
 ## 验证
@@ -210,21 +227,30 @@ npm run lint
 ```powershell
 cd backend
 npm run test:engine        # 模拟引擎纯逻辑测试，25 项通过
-npm run test:simulation    # 真实 MySQL 端到端模拟流程测试（会产生并清理测试数据）
+npm run test:simulation    # 真实 MySQL 端到端模拟流程回归（200+ 项断言）
+npm run test:2.1           # 2.1 配置/审批/侦测器/暂停继续/重置/预警端到端测试（103 项断言）
 ```
 
-本项目迭代期间已完成的验证：
+前端：
 
-- 模拟引擎自测 25/25 通过：随机种子复现、季节灾害 5 天预警、人工气候/无土免疫、外部/受控指标边界、连续越限去重、未处理减产不叠加、pending 结束转 unhandled 等。
-- 模拟端到端测试通过（手动全流程、自动 Worker、预警处理/催办、报告提交/冲突 merge+append/审核、销毁、驳回重提、模式切换、复算、跨用户权限等，228 项断言）。
-- 农场/配置/审批模块回归通过（用户审批闭环、管理员混合配置流程、区域命名/面积、阈值/侦测器、报告审批委托）。
-- 作物/气候/批次/农事/采收模块回归 310 项断言通过。
-- 前端 `npm run build` 与 `npm run lint` 通过；Edge 浏览器路由审计覆盖用户端和管理端全部页面，无控制台错误。
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
+
+2.1 本轮验证结果：
+
+- 模拟引擎自测 25/25 通过：随机种子复现、季节灾害 5 天预警、人工气候/无土免疫、外部/受控指标边界、连续越限去重、已处理 10%—30%/未处理 50%—70% 减产不叠加、pending 结束转 unhandled 等。
+- 模拟流程回归 200+ 项断言通过（手动/自动推进、预警处理、报告提交/冲突 merge+append/审核、销毁、驳回重提、复算、跨用户权限等）。
+- 2.1 端到端测试 103 项断言通过（管理员/普通用户农场唯一配置、区域 A/B/C 命名、配置删除与重建、外部/区域侦测器、模拟前置审批及失效重提、自动时间推进、暂停/修改周期/继续/重置、环境 external/facility 范围、自动填报农事、可采收批次与报告审批、结束转未处理、D-1 提醒、灾害日锁定、忽略后重新处理）。
+- 前端 `npm run lint` 与 `npm run build` 通过。
 
 2.0 端到端模拟记录保存在 [`模拟记录/第二次模拟/智慧农业信息管理平台-2.0模拟记录.docx`](模拟记录/第二次模拟/智慧农业信息管理平台-2.0模拟记录.docx)，对应截图位于同目录的 `screenshots/`；第一次模拟记录保存在 [`模拟记录/第一次模拟/智慧农业信息管理平台-模拟记录.docx`](模拟记录/第一次模拟/智慧农业信息管理平台-模拟记录.docx)。
 
 ## 文档
 
+- 2.1 小版本更新日志：[docs/智慧农业信息管理平台2.1小版本更新日志（优化版）.docx](docs/智慧农业信息管理平台2.1小版本更新日志（优化版）.docx)
 - 需求规格说明书：[docs/智慧农业信息管理平台-需求规格说明书-v2.0.docx](docs/智慧农业信息管理平台-需求规格说明书-v2.0.docx)
 - 概要设计说明书：[design/智慧农业信息管理平台-概要设计说明书-v2.0.docx](design/智慧农业信息管理平台-概要设计说明书-v2.0.docx)
 - 使用说明：[docs/智慧农业信息管理平台-使用说明-v2.0.docx](docs/智慧农业信息管理平台-使用说明-v2.0.docx)
@@ -234,7 +260,7 @@ npm run test:simulation    # 真实 MySQL 端到端模拟流程测试（会产�
 
 ## 边界与说明
 
-- 2.0 当前只做后台代码模拟，不接入真实传感器、物联网、MQTT、硬件网关、设备控制、实时气象 API 或第三方农业平台；页面上的“模拟”标识必须保留。
+- 2.1 当前只做后台代码模拟，不接入真实传感器、物联网、MQTT、硬件网关、设备控制、实时气象 API 或第三方农业平台；页面上的“模拟”标识必须保留。
 - 不含移动 App/小程序、多组织租户、订单支付、病虫害识别、自动灌溉/控制、短信/公众号、报表导出；P1 项（如作物档案维护、批次农事计划生成、操作日志查询等）按当前实现提供或保留为后续增强。
 - 文档 A/B 是参考数据源；AI/导入的中间 JSON、种子校验与导入说明位于 `database/seeds/`。
 - 真实 `.env`、`node_modules`、构建产物与日志不提交到 Git 仓库。

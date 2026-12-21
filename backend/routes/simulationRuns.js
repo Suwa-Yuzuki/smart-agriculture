@@ -3,6 +3,7 @@ const authenticate = require('../middleware/auth')
 const { requirePermission } = require('../middleware/permission')
 const asyncHandler = require('../utils/asyncHandler')
 const simulationRunController = require('../controllers/simulationRunController')
+const simulationPlanController = require('../controllers/simulationPlanController')
 
 // /api/simulation-runs 路由
 const router = express.Router()
@@ -26,6 +27,30 @@ router.post(
   asyncHandler(simulationRunController.advanceRun),
 )
 
+router.post(
+  '/:id(\\d+)/pause',
+  requirePermission('simulation:advance'),
+  asyncHandler(simulationRunController.pauseRun),
+)
+
+router.post(
+  '/:id(\\d+)/resume',
+  requirePermission('simulation:advance'),
+  asyncHandler(simulationRunController.resumeRun),
+)
+
+router.patch(
+  '/:id(\\d+)/duration',
+  requirePermission('simulation:advance'),
+  asyncHandler(simulationRunController.updateDuration),
+)
+
+router.post(
+  '/:id(\\d+)/reset',
+  requirePermission('simulation:advance'),
+  asyncHandler(simulationRunController.resetRun),
+)
+
 router.patch(
   '/:id(\\d+)/mode',
   requirePermission('simulation:advance'),
@@ -47,6 +72,16 @@ router.post(
 // /api/farms/:id/simulation-runs 路由（由主路由挂载到 /farms 下）
 const farmRouter = express.Router()
 farmRouter.use(authenticate)
+farmRouter.get(
+  '/:id(\\d+)/simulation-readiness',
+  requirePermission('simulation:view'),
+  asyncHandler(simulationPlanController.getReadiness),
+)
+farmRouter.post(
+  '/:id(\\d+)/simulation-approval',
+  requirePermission('simulation:start'),
+  asyncHandler(simulationPlanController.submitSimulationApproval),
+)
 farmRouter.post(
   '/:id(\\d+)/simulation-runs',
   requirePermission('simulation:start'),

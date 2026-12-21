@@ -77,8 +77,8 @@
           <small>
             {{
               isAdmin
-                ? '管理员可查看全部农场，审核后农场才能新增区域、批次和开始模拟。'
-                : '农场提交审批通过后可新增区域、批次并开始模拟；修改配置将生成新的配置版本。'
+                ? '管理员可查看全部农场并审核模拟审批；一农场一配置；区域完成种植方式选择并提交模拟审批后可开始模拟（需审批通过）。'
+                : '一农场一配置；区域完成种植方式选择并提交模拟审批后可开始模拟（需管理员审批通过）。'
             }}
           </small>
         </div>
@@ -122,15 +122,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="配置版本" width="115">
+        <el-table-column label="配置" width="100">
           <template #default="{ row }">
-            <div class="name-cell">
-              <span v-if="row.activeConfigVersionId">#{{ row.activeConfigVersionId }}</span>
-              <span v-else class="muted">未生效</span>
-              <small v-if="latestConfigStatus(row)">
-                最新：{{ configStatusLabel(latestConfigStatus(row)) }}
-              </small>
-            </div>
+            <el-tag :type="hasConfig(row) ? 'success' : 'info'" size="small" effect="plain">
+              {{ hasConfig(row) ? '已建立' : '未建立' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="模拟日期" width="112">
@@ -200,7 +196,6 @@ import {
   APPROVAL_STATUS_OPTIONS,
   approvalStatusLabel,
   approvalStatusTag,
-  configStatusLabel,
   farmStatusLabel,
   farmStatusTag,
 } from '@/utils/v2'
@@ -246,8 +241,14 @@ function climateName(row) {
   return row.climateName || row.climateLocationName || row.climateLocation?.name || '-'
 }
 
-function latestConfigStatus(row) {
-  return row.latestVersionStatus || row.latestConfigStatus || row.latestConfigVersion?.status || ''
+function hasConfig(row) {
+  return Boolean(
+    row.activeConfigVersionId ||
+      row.configVersionId ||
+      row.hasConfig ||
+      row.latestConfigVersion?.id ||
+      row.configVersion?.id,
+  )
 }
 
 function canSubmitFarm(row) {
@@ -328,7 +329,7 @@ function handleSaved() {
 async function submitFarm(row) {
   try {
     await ElMessageBox.confirm(
-      `确定提交农场“${row.name}”的审批申请吗？提交后配置将锁定，审批期间不可修改。`,
+      `确定提交农场“${row.name}”的审批申请吗？提交后农场信息将锁定，审批期间不可修改。`,
       '提交农场审批',
       { type: 'warning', confirmButtonText: '提交审批', cancelButtonText: '取消' },
     )

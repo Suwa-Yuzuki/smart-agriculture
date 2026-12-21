@@ -43,6 +43,14 @@ router.get(
   asyncHandler(farmConfigController.getVersionDetail),
 )
 
+router.delete(
+  '/:id(\\d+)',
+  requirePermission('farm-config:submit'),
+  idParamRule(),
+  validate,
+  asyncHandler(farmConfigController.deleteVersion),
+)
+
 router.put(
   '/:id(\\d+)/metrics',
   requirePermission('farm-config:submit'),

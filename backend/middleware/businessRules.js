@@ -7,7 +7,7 @@ const TEMP_MIN = -999.99
 const TEMP_MAX = 999.99
 const LIGHT_MAX = 99999999.99
 const PLAN_STATUSES = ['planned', 'in_progress', 'completed', 'cancelled']
-const BATCH_STATUSES = ['planned', 'growing', 'harvested', 'closed']
+const BATCH_STATUSES = ['planned', 'growing', 'harvestable', 'harvested']
 const FARMING_TYPES = ['sowing', 'fertilizing', 'irrigation', 'weeding', 'other']
 
 function requiredStringField(field, label, maxLength) {

@@ -5,10 +5,17 @@ const FARM_STATUSES = ['active', 'disabled']
 const FARM_APPROVAL_STATUSES = ['draft', 'pending', 'approved', 'rejected']
 const REGION_STATUSES = ['active', 'disabled']
 const CONFIG_VERSION_STATUSES = ['draft', 'pending', 'approved', 'rejected']
-const APPROVAL_REQUEST_TYPES = ['farm_application', 'farm_config', 'report_review']
+const APPROVAL_REQUEST_TYPES = [
+  'farm_application',
+  'farm_config',
+  'simulation_approval',
+  'report_review',
+]
 const APPROVAL_TARGET_TYPES = ['farm', 'farm_config_version', 'simulation_report']
 const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'voided']
-const ACTIVE_BATCH_STATUSES = ['planned', 'growing']
+const ACTIVE_BATCH_STATUSES = ['planned', 'growing', 'harvestable']
+const ACTIVE_SIMULATION_RUN_STATUSES = ['running', 'paused']
+const DETECTOR_SCOPES = ['region', 'external']
 const MAX_AREA = 9999999999.99
 
 const PLANTING_METHODS = [

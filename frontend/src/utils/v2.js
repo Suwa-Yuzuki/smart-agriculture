@@ -66,8 +66,16 @@ export const CONFIG_VERSION_STATUS_OPTIONS = [
 export const GROWTH_STATUS_OPTIONS = [
   { value: 'planned', label: '计划中', tagType: 'info' },
   { value: 'growing', label: '生长中', tagType: 'warning' },
+  { value: 'harvestable', label: '可采收', tagType: 'success' },
   { value: 'harvested', label: '已采收', tagType: 'success' },
 ]
+
+// 批次仍处于活动/可继续处理阶段；可采收批次允许继续生成日程、调整产量等操作。
+export const ACTIVE_BATCH_GROWTH_STATUSES = ['planned', 'growing', 'harvestable']
+
+export function isActiveBatchGrowthStatus(status) {
+  return ACTIVE_BATCH_GROWTH_STATUSES.includes(status)
+}
 
 export const RISK_STATUS_OPTIONS = [
   { value: 'normal', label: '正常', tagType: 'success' },
@@ -85,6 +93,12 @@ export const FARMING_OPERATION_OPTIONS = [
 export const FARMING_STATUS_OPTIONS = [
   { value: 'planned', label: '计划中', tagType: 'info' },
   { value: 'done', label: '已完成', tagType: 'success' },
+]
+
+export const FARMING_SOURCE_OPTIONS = [
+  { value: 'manual', label: '手工填报', tagType: 'info' },
+  { value: 'template', label: 'B模板', tagType: 'info' },
+  { value: 'simulation', label: '模拟自动填报', tagType: 'success' },
 ]
 
 export const HARVEST_SOURCE_OPTIONS = [
@@ -133,7 +147,7 @@ export const REPORT_STATUS_OPTIONS = [
 
 export const APPROVAL_TYPE_OPTIONS = [
   { value: 'farm_application', label: '农场申请', tagType: 'success' },
-  { value: 'farm_config', label: '配置版本', tagType: 'warning' },
+  { value: 'simulation_approval', label: '模拟审批', tagType: 'warning' },
   { value: 'report_review', label: '报告审核', tagType: 'info' },
 ]
 
@@ -151,6 +165,7 @@ export const SIMULATION_MODE_OPTIONS = [
 
 export const SIMULATION_RUN_STATUS_OPTIONS = [
   { value: 'running', label: '运行中', tagType: 'warning' },
+  { value: 'paused', label: '已暂停', tagType: 'info' },
   { value: 'completed', label: '已完成', tagType: 'success' },
   { value: 'voided', label: '已作废', tagType: 'info' },
 ]
@@ -224,6 +239,17 @@ export const farmingOperationLabel = (v) => labelOf(FARMING_OPERATION_OPTIONS, v
 export const farmingOperationTag = (v) => tagOf(FARMING_OPERATION_OPTIONS, v)
 export const farmingStatusLabel = (v) => labelOf(FARMING_STATUS_OPTIONS, v)
 export const farmingStatusTag = (v) => tagOf(FARMING_STATUS_OPTIONS, v)
+export function farmingSourceValue(row) {
+  if (typeof row === 'string') return row
+  if (!row) return 'manual'
+  return row.sourceType || (row.sourceTemplateId ? 'template' : 'manual')
+}
+export function farmingSourceLabel(row) {
+  return labelOf(FARMING_SOURCE_OPTIONS, farmingSourceValue(row), '手工填报')
+}
+export function farmingSourceTag(row) {
+  return tagOf(FARMING_SOURCE_OPTIONS, farmingSourceValue(row), 'info')
+}
 export const harvestSourceLabel = (v) => labelOf(HARVEST_SOURCE_OPTIONS, v)
 export const harvestSourceTag = (v) => tagOf(HARVEST_SOURCE_OPTIONS, v)
 export const warningTypeLabel = (v) => labelOf(WARNING_TYPE_OPTIONS, v)
@@ -298,6 +324,7 @@ export function reportStatusIsFinal(status) {
 
 export function approvalTargetLink(type, targetId, portal = 'admin') {
   if (type === 'farm_application') return `/${portal}/farms/${targetId}`
+  if (type === 'simulation_approval') return `/${portal}/farms/${targetId}`
   if (type === 'farm_config') return `/${portal}/simulation-config`
   if (type === 'report_review') return `/${portal}/reports?reportId=${targetId}`
   return ''

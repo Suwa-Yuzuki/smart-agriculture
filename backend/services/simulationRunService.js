@@ -20,7 +20,11 @@ const {
   FarmConfigVersion,
   FarmConfigRegion,
   SimulationConfigMetric,
+  SimulationDetector,
   PlantingBatch,
+  FarmingRecord,
+  FarmingRecordOperator,
+  CropOperationTemplate,
   SimulationRun,
   SimulationRunBatch,
   SimulationWarning,
@@ -33,6 +37,7 @@ const {
 } = require('../models')
 const engine = require('./simulationEngine')
 const configService = require('./configService')
+const simulationPlanService = require('./simulationPlanService')
 const notificationService = require('./notificationService')
 const operationLogService = require('./operationLogService')
 const scopeService = require('./scopeService')
@@ -45,13 +50,21 @@ const { isDateOnlyString } = require('../utils/validators')
 
 const ALGORITHM_VERSION = engine.ALGORITHM_VERSION
 const VALID_MODES = ['auto', 'manual']
-const VALID_RUN_STATUSES = ['running', 'completed', 'voided']
+const VALID_RUN_STATUSES = ['running', 'paused', 'completed', 'voided']
 const VALID_METHODS = [...engine.EXTERNAL_METHODS, ...engine.CONTROLLED_METHODS]
 const VALID_METHOD_SET = new Set(VALID_METHODS)
 const MAX_MANUAL_DAYS = 5
 const MAX_DURATION_DAYS = 3650
 const PROGRESS_EVENT_INTERVAL_MS =
   Number(process.env.SIMULATION_PROGRESS_EVENT_INTERVAL_MS) || 1000
+const AUTO_STEP_INTERVAL_MS = Math.max(
+  0,
+  Number(
+    process.env.SIMULATION_STEP_INTERVAL_MS === undefined
+      ? 1000
+      : process.env.SIMULATION_STEP_INTERVAL_MS,
+  ) || 0,
+)
 const WORKER_DISABLED = process.env.SIMULATION_WORKER_DISABLED === 'true'
 const HAZARD_LEAD_DAYS = engine.HAZARD_LEAD_DAYS
 
@@ -84,6 +97,13 @@ function toDateOnly(value) {
   if (Number.isNaN(date.getTime())) return null
   const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000)
   return shifted.toISOString().slice(0, 10)
+}
+
+function daysBetweenDateOnly(startDate, endDate) {
+  const start = Date.parse(`${toDateOnly(startDate)}T00:00:00Z`)
+  const end = Date.parse(`${toDateOnly(endDate)}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null
+  return Math.round((end - start) / 86400000)
 }
 
 function iso(value) {
@@ -324,6 +344,7 @@ function serializeWarningEvent(warning) {
     batchId: plain.batchId == null ? null : Number(plain.batchId),
     warningType: plain.warningType,
     hazardType: plain.hazardType || null,
+    hazardLabel: plain.hazardType ? engine.HAZARD_LABELS[plain.hazardType] || null : null,
     metric: plain.metric || null,
     direction: plain.direction || null,
     severity: plain.severity,
@@ -338,6 +359,11 @@ function serializeWarningEvent(warning) {
     handledAt: iso(plain.handledAt),
     handlingAction: plain.handlingAction || null,
     affectsYield: boolFlag(plain.affectsYield),
+    suggestion: engine.warningSuggestion({
+      warningType: plain.warningType,
+      hazardType: plain.hazardType,
+      metric: plain.metric,
+    }),
   }
 }
 
@@ -556,6 +582,27 @@ async function loadRunContext(run, farm, transaction, options = {}) {
       configRegionBySource.set(Number(plain.sourceRegionId), plain)
     }
   }
+  const detectorRows = await SimulationDetector.findAll({
+    where: { configVersionId: run.configVersionId },
+    order: [
+      ['id', 'ASC'],
+    ],
+    transaction,
+  })
+  const configRegionById = new Map(configRegions.map((row) => [Number(row.id), row]))
+  const externalDetector =
+    detectorRows.find(
+      (detector) => detector.detectorScope === 'external' && detector.status === 'active',
+    ) || null
+  const regionDetectorBySourceRegion = new Map()
+  for (const detector of detectorRows) {
+    if (detector.detectorScope !== 'region' || detector.status !== 'active') continue
+    if (detector.configRegionId == null) continue
+    const configRegion = configRegionById.get(Number(detector.configRegionId))
+    if (configRegion?.sourceRegionId != null) {
+      regionDetectorBySourceRegion.set(Number(configRegion.sourceRegionId), detector)
+    }
+  }
 
   const cropIds = new Set()
   for (const region of configRegions) if (region.cropId) cropIds.add(Number(region.cropId))
@@ -603,6 +650,8 @@ async function loadRunContext(run, farm, transaction, options = {}) {
     metricsByConfigRegion,
     conditionsByCropId,
     batchContexts,
+    externalDetector,
+    regionDetectorBySourceRegion,
   }
 }
 
@@ -618,6 +667,11 @@ function generateDayObservationSets(ctx, run, date, climateSnapshot) {
     const region = ctx.regionById.get(regionId)
     const method = configRegion.plantingMethod || region?.plantingMethod || null
     if (!VALID_METHOD_SET.has(method)) continue
+    if (method === 'open_field') {
+      if (!ctx.externalDetector) continue
+    } else if (!ctx.regionDetectorBySourceRegion?.has(regionId)) {
+      continue
+    }
     const thresholds = ctx.metricsByConfigRegion.get(Number(configRegion.id)) || []
     const cropConditions = conditionsFor(ctx, configRegion.cropId ?? region?.cropId)
     let environment
@@ -860,41 +914,124 @@ async function createWarningRowFromDraft(run, draft, runtimeConfig, date, transa
     },
     { transaction },
   )
-  if (run.mode === 'auto') {
-    let decision = 'unhandled'
-    try {
-      decision = engine.decideAutoWarningStatus({
-        seed: Number(run.randomSeed),
-        mode: 'auto',
-        farmId: Number(run.farmId),
-        regionId: warning.regionId == null ? undefined : Number(warning.regionId),
-        batchId: warning.batchId == null ? undefined : Number(warning.batchId),
-        date,
-        warningType: warning.warningType,
-        hazardType: warning.hazardType || undefined,
-        metric: warning.metric || undefined,
-        warningId: warning.id,
-        autoHandlingProbabilityPct: runtimeConfig.autoHandlingProbabilityPct,
+  void runtimeConfig
+  return warning
+}
+
+async function autoFillFarmingRecordsForDay(ctx, farm, run, date, transaction) {
+  if (!ctx.batchContexts.length) return 0
+  const cropIds = [
+    ...new Set(
+      ctx.batchContexts
+        .map((item) => item.batch?.cropId)
+        .filter((id) => id !== null && id !== undefined)
+        .map(Number),
+    ),
+  ]
+  if (!cropIds.length) return 0
+  const templates = await CropOperationTemplate.findAll({
+    where: { cropId: { [Op.in]: cropIds } },
+    order: [
+      ['operationType', 'ASC'],
+      ['dayOffset', 'ASC'],
+      ['sequenceNo', 'ASC'],
+      ['id', 'ASC'],
+    ],
+    transaction,
+  })
+  if (!templates.length) return 0
+  const templatesByKey = new Map()
+  for (const template of templates) {
+    const key = `${Number(template.cropId)}|${Number(template.dayOffset)}`
+    if (!templatesByKey.has(key)) templatesByKey.set(key, [])
+    templatesByKey.get(key).push(template)
+  }
+  const batchIds = ctx.batchContexts.map((item) => Number(item.batch.id))
+  const existing = await FarmingRecord.findAll({
+    where: {
+      batchId: { [Op.in]: batchIds },
+      sourceTemplateId: { [Op.ne]: null },
+    },
+    attributes: ['batchId', 'sourceTemplateId'],
+    transaction,
+  })
+  const existingKeys = new Set(
+    existing.map((record) => `${Number(record.batchId)}|${Number(record.sourceTemplateId)}`),
+  )
+  const rows = []
+  for (const context of ctx.batchContexts) {
+    const batch = context.batch
+    if (!batch || batch.growthStatus === 'harvested') continue
+    const offset = daysBetweenDateOnly(batch.plantingDate, date)
+    if (offset === null || offset < 0) continue
+    const candidates = templatesByKey.get(`${Number(batch.cropId)}|${offset}`) || []
+    for (const template of candidates) {
+      const key = `${Number(batch.id)}|${Number(template.id)}`
+      if (existingKeys.has(key)) continue
+      existingKeys.add(key)
+      rows.push({
+        batchId: Number(batch.id),
+        operationType: template.operationType,
+        operationDate: date,
+        content: template.content,
+        material: template.material,
+        amountPerMu: template.amountPerMu,
+        amountUnit: template.amountUnit,
+        sourceTemplateId: Number(template.id),
+        sourceType: 'simulation',
+        simulationRunId: Number(run.id),
+        status: 'done',
+        remark: `模拟自动填报（运行#${run.id}）`,
+        referenceVersion: template.referenceVersion,
+        createdBy: farm.ownerUserId == null ? null : Number(farm.ownerUserId),
       })
-    } catch (error) {
-      throw new AppError(40901, `自动预警处理判定失败：${error.message}`, 409)
     }
-    if (decision !== 'handled' && decision !== 'unhandled') decision = 'unhandled'
-    const handled = decision === 'handled'
-    await warning.update(
-      {
-        status: decision,
-        handlingMode: 'auto',
-        handledAt: new Date(),
-        handlingAction: handled
-          ? '自动处理：按随机种子与策略判定为已处理'
-          : '自动处理：按随机种子与策略判定为未处理',
-        affectsYield: handled ? 0 : 1,
-      },
+  }
+  if (!rows.length) return 0
+  const created = await FarmingRecord.bulkCreate(rows, { transaction })
+  if (farm.ownerUserId != null) {
+    await FarmingRecordOperator.bulkCreate(
+      created.map((record) => ({
+        farmingRecordId: Number(record.id),
+        userId: Number(farm.ownerUserId),
+      })),
       { transaction },
     )
   }
-  return warning
+  return rows.length
+}
+
+function collectHazardReminders(warnings, date) {
+  const tomorrow = shiftDateString(date, 1)
+  return (warnings || [])
+    .filter(
+      (warning) =>
+        warning.warningType === 'natural_hazard' &&
+        toDateOnly(warning.eventDate) === tomorrow &&
+        warning.status !== 'handled',
+    )
+    .map((warning) => serializeWarningEvent(warning))
+}
+
+async function finalizeHazardEventDayWarnings(warnings, date, transaction) {
+  const now = new Date()
+  const finalized = []
+  for (const warning of warnings || []) {
+    if (warning.warningType !== 'natural_hazard') continue
+    if (toDateOnly(warning.eventDate) !== date) continue
+    if (warning.status !== 'pending') continue
+    await warning.update(
+      {
+        status: 'unhandled',
+        handlingMode: 'auto',
+        handledAt: now,
+        handlingAction: '自然灾害发生日仍未处理',
+      },
+      { transaction },
+    )
+    finalized.push(serializeWarningEvent(warning))
+  }
+  return finalized
 }
 
 /**
@@ -1052,6 +1189,11 @@ async function processNextDayInternal(runId, options = {}) {
 
     // 6. 风险状态与未处理预警计数。
     const allWarnings = [...existingWarnings, ...newWarnings]
+    const eventDayFinalized = await finalizeHazardEventDayWarnings(
+      allWarnings,
+      date,
+      transaction,
+    )
     const warningsByBatch = groupWarningsByBatch(allWarnings)
     const unhandledByBatch = new Map()
     for (const bc of ctx.batchContexts) {
@@ -1077,6 +1219,16 @@ async function processNextDayInternal(runId, options = {}) {
       if (Object.keys(updates).length > 0) await batch.update(updates, { transaction })
     }
 
+    // 7.5 按文档B自动填报当日农事记录，并收集次日自然灾害提醒。
+    const autoFarmingCount = await autoFillFarmingRecordsForDay(
+      ctx,
+      farm,
+      run,
+      date,
+      transaction,
+    )
+    const hazardReminders = collectHazardReminders(allWarnings, date)
+
     // 8. 推进进度与农场模拟日期。
     run.progressDays = Number(run.progressDays) + 1
     run.currentDate = date
@@ -1095,10 +1247,14 @@ async function processNextDayInternal(runId, options = {}) {
       runId: Number(run.id),
       run: serializeRun(run),
       farmId: Number(farm.id),
+      farmName: farm.name,
       farmOwnerUserId: Number(farm.ownerUserId),
       date,
       observationCount: observationRows.length,
       newWarnings: newWarningEvents,
+      hazardReminders,
+      eventDayFinalized,
+      autoFarmingCount,
       reachedDuration:
         run.mode === 'auto' &&
         run.durationDays != null &&
@@ -1175,6 +1331,32 @@ function emitWarningCreationEvents(events, ownerUserId) {
   }
 }
 
+function emitWarningUpdateEvents(events, ownerUserId) {
+  for (const payload of events || []) {
+    emitFarmEvent(ownerUserId, 'warning:update', payload)
+  }
+}
+
+function emitHazardReminderEvents(events, ownerUserId) {
+  for (const payload of events || []) {
+    emitFarmEvent(ownerUserId, 'warning:repopup', {
+      ...payload,
+      repopup: true,
+    })
+  }
+}
+
+async function notifyHazardReminderAdmins(step) {
+  if (!step?.hazardReminders?.length) return
+  await safeNotifyAdmins({
+    type: 'warning_reminder',
+    title: '自然灾害预警待处理',
+    content: `农场「${step.farmName || `#${step.farmId}`}」有 ${step.hazardReminders.length} 条自然灾害预警将在次日发生，仍有预警未处理，请督促农场负责人及时处理。`,
+    targetType: 'farm',
+    targetId: Number(step.farmId),
+  })
+}
+
 async function safeCreateNotification(payload) {
   try {
     return await notificationService.createNotification(payload)
@@ -1201,18 +1383,27 @@ async function startRun(farmIdInput, payload, user, options = {}) {
   const farmId = parseSimId(farmIdInput, '农场ID')
   const body = payload || {}
   const { ip = null } = options
-  const mode = body.mode === undefined || body.mode === null || body.mode === '' ? 'manual' : body.mode
+  const mode = body.mode === undefined || body.mode === null || body.mode === '' ? 'auto' : body.mode
   if (!VALID_MODES.includes(mode)) {
     throw new AppError(40001, '模拟模式必须为 auto 或 manual', 400)
   }
   let durationDays = null
+  const durationInput =
+    body.durationDays !== undefined && body.durationDays !== null && body.durationDays !== ''
+      ? body.durationDays
+      : body.growthCycleDays
   if (mode === 'auto') {
-    if (body.durationDays === undefined || body.durationDays === null || body.durationDays === '') {
-      throw new AppError(40001, '自动模式必须提供推进天数 durationDays', 400)
+    if (durationInput === undefined || durationInput === null || durationInput === '') {
+      throw new AppError(40001, '必须填写模拟农作物的生长周期 durationDays', 400)
     }
-    durationDays = Number(body.durationDays)
+    durationDays = Number(durationInput)
     if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS) {
-      throw new AppError(40001, `推进天数必须是 1-${MAX_DURATION_DAYS} 的整数`, 400)
+      throw new AppError(40001, `模拟生长周期必须是 1-${MAX_DURATION_DAYS} 的整数`, 400)
+    }
+  } else if (durationInput !== undefined && durationInput !== null && durationInput !== '') {
+    durationDays = Number(durationInput)
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS) {
+      throw new AppError(40001, `模拟生长周期必须是 1-${MAX_DURATION_DAYS} 的整数`, 400)
     }
   }
   let randomSeed
@@ -1238,8 +1429,17 @@ async function startRun(farmIdInput, payload, user, options = {}) {
         approvalStatus: farm.approvalStatus,
       })
     }
+    const readiness = await simulationPlanService.buildReadiness(farm, { transaction })
+    if (!readiness.ready) {
+      throw new AppError(
+        40901,
+        readiness.reasons[0] || '模拟前置条件未满足，不能开始模拟',
+        409,
+        { reasons: readiness.reasons, readiness },
+      )
+    }
     const running = await SimulationRun.findOne({
-      where: { farmId: farm.id, status: 'running' },
+      where: { farmId: farm.id, status: { [Op.in]: ['running', 'paused'] } },
       transaction,
       lock: transaction.LOCK.UPDATE,
     })
@@ -1261,29 +1461,16 @@ async function startRun(farmIdInput, payload, user, options = {}) {
     const activeVersion = activeVersionId
       ? await FarmConfigVersion.findByPk(activeVersionId, { transaction })
       : null
-    if (
-      !latestVersion ||
-      !activeVersion ||
-      latestVersion.status !== 'approved' ||
-      Number(latestVersion.id) !== Number(activeVersion.id)
-    ) {
-      throw new AppError(
-        40901,
-        '该农场最新配置版本未通过审批或不是当前生效版本，不可开始模拟',
-        409,
-        {
-          latestVersionStatus: latestVersion ? latestVersion.status : null,
-          latestVersionId: latestVersion ? Number(latestVersion.id) : null,
-          activeVersionId,
-        },
-      )
+    const currentVersion = activeVersion || latestVersion
+    if (!currentVersion) {
+      throw new AppError(40901, '该农场尚未建立唯一配置，不可开始模拟', 409)
     }
     const configRegions = await FarmConfigRegion.findAll({
-      where: { configVersionId: activeVersion.id },
+      where: { configVersionId: currentVersion.id },
       transaction,
     })
     if (!configRegions.length) {
-      throw new AppError(40901, '当前生效配置版本缺少区域与阈值快照，无法开始模拟', 409)
+      throw new AppError(40901, '当前配置缺少区域与阈值快照，无法开始模拟', 409)
     }
     const regions = await FarmRegion.findAll({
       where: { farmId: farm.id },
@@ -1337,7 +1524,7 @@ async function startRun(farmIdInput, payload, user, options = {}) {
       if (!configRegion) {
         throw new AppError(
           40901,
-          `最新配置版本缺少区域「${region.displayName}」的快照，请先完善并重新提交配置版本`,
+          `当前配置缺少区域「${region.displayName}」的快照，请先完善配置`,
           409,
         )
       }
@@ -1350,7 +1537,7 @@ async function startRun(farmIdInput, payload, user, options = {}) {
         )
       }
     }
-    const climateLocationId = activeVersion.climateLocationId ?? farm.climateLocationId ?? null
+    const climateLocationId = currentVersion.climateLocationId ?? farm.climateLocationId ?? null
     const climateSnapshot = await buildClimateSnapshot(climateLocationId, transaction)
     climateSnapshot.runtimeConfig = normalizeRuntimeConfig(currentRuntime)
     const baseDate = farm.simulationCurrentDate
@@ -1363,7 +1550,7 @@ async function startRun(farmIdInput, payload, user, options = {}) {
     const run = await SimulationRun.create(
       {
         farmId: farm.id,
-        configVersionId: activeVersion.id,
+        configVersionId: currentVersion.id,
         baseDate,
         currentDate: null,
         mode,
@@ -1403,7 +1590,7 @@ async function startRun(farmIdInput, payload, user, options = {}) {
       run,
       farm,
       batchCount: batches.length,
-      configVersionNo: activeVersion.versionNo,
+      configVersionNo: currentVersion.versionNo,
       ownerUserId: Number(farm.ownerUserId),
     }
   })
@@ -1417,7 +1604,7 @@ async function startRun(farmIdInput, payload, user, options = {}) {
     action: '启动模拟运行',
     targetType: 'simulation_run',
     targetId: outcome.run.id,
-    detail: `启动模拟运行 #${outcome.run.id}（农场：${outcome.farm.name}，模式：${mode}，配置版本：v${outcome.configVersionNo}，种子：${randomSeed}${
+    detail: `启动模拟运行 #${outcome.run.id}（农场：${outcome.farm.name}，模式：${mode}，唯一配置：#${outcome.configVersionNo}，种子：${randomSeed}${
       durationDays != null ? `，目标天数：${durationDays}` : ''
     }，批次数：${outcome.batchCount}）`,
   })
@@ -1426,6 +1613,242 @@ async function startRun(farmIdInput, payload, user, options = {}) {
     progressPct: computeProgressPct(outcome.run),
     reportId: null,
   })
+}
+
+async function pauseRun(runIdInput, user, options = {}) {
+  const runId = parseSimId(runIdInput, '模拟运行ID')
+  const { ip = null } = options
+  const outcome = await sequelize.transaction(async (transaction) => {
+    const run = await SimulationRun.findByPk(runId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    })
+    if (!run) throw new AppError(40401, '模拟运行不存在', 404)
+    const farm = await Farm.findByPk(run.farmId, { transaction })
+    if (!farm) throw new AppError(40401, '农场不存在', 404)
+    scopeService.ensureOwnerOrAdmin(user, farm.ownerUserId, '无权操作该模拟运行')
+    if (run.status === 'paused') {
+      return { run, farm, unchanged: true }
+    }
+    if (run.status !== 'running') {
+      throw new AppError(40901, '该模拟运行已结束，不能暂停', 409, { status: run.status })
+    }
+    await run.update({ status: 'paused' }, { transaction })
+    return { run, farm, unchanged: false }
+  })
+  emitRunProgress(outcome.run, outcome.farm.ownerUserId, true)
+  if (!outcome.unchanged) {
+    writeOperationLog({
+      user,
+      ip,
+      module: '模拟运行',
+      action: '暂停模拟运行',
+      targetType: 'simulation_run',
+      targetId: runId,
+      detail: `暂停运行 #${runId}，当前模拟日 ${toDateOnly(outcome.run.currentDate) || '-'}，已推进 ${Number(outcome.run.progressDays || 0)} 天`,
+    })
+  }
+  return serializeRun(outcome.run, {
+    progressPct: computeProgressPct(outcome.run),
+    unchanged: outcome.unchanged,
+  })
+}
+
+async function resumeRun(runIdInput, user, options = {}) {
+  const runId = parseSimId(runIdInput, '模拟运行ID')
+  const { ip = null } = options
+  const outcome = await sequelize.transaction(async (transaction) => {
+    const run = await SimulationRun.findByPk(runId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    })
+    if (!run) throw new AppError(40401, '模拟运行不存在', 404)
+    const farm = await Farm.findByPk(run.farmId, { transaction })
+    if (!farm) throw new AppError(40401, '农场不存在', 404)
+    scopeService.ensureOwnerOrAdmin(user, farm.ownerUserId, '无权操作该模拟运行')
+    if (run.status === 'running') {
+      return { run, farm, unchanged: true }
+    }
+    if (run.status !== 'paused') {
+      throw new AppError(40901, '该模拟运行当前状态不能继续', 409, { status: run.status })
+    }
+    await run.update({ status: 'running' }, { transaction })
+    return { run, farm, unchanged: false }
+  })
+  if (!outcome.unchanged && outcome.run.mode === 'auto') scheduleAutoWorker(runId)
+  emitRunProgress(outcome.run, outcome.farm.ownerUserId, true)
+  if (!outcome.unchanged) {
+    writeOperationLog({
+      user,
+      ip,
+      module: '模拟运行',
+      action: '继续模拟运行',
+      targetType: 'simulation_run',
+      targetId: runId,
+      detail: `继续运行 #${runId}，从 ${toDateOnly(outcome.run.currentDate) || '-'} 继续，已推进 ${Number(outcome.run.progressDays || 0)} 天`,
+    })
+  }
+  return serializeRun(outcome.run, {
+    progressPct: computeProgressPct(outcome.run),
+    unchanged: outcome.unchanged,
+  })
+}
+
+async function updateRunDuration(runIdInput, payload, user, options = {}) {
+  const runId = parseSimId(runIdInput, '模拟运行ID')
+  const body = payload || {}
+  const { ip = null } = options
+  const durationInput =
+    body.durationDays !== undefined && body.durationDays !== null && body.durationDays !== ''
+      ? body.durationDays
+      : body.growthCycleDays
+  if (durationInput === undefined || durationInput === null || durationInput === '') {
+    throw new AppError(40001, '请填写模拟农作物的生长周期 durationDays', 400)
+  }
+  const durationDays = Number(durationInput)
+  if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS) {
+    throw new AppError(40001, `模拟生长周期必须是 1-${MAX_DURATION_DAYS} 的整数`, 400)
+  }
+  const outcome = await sequelize.transaction(async (transaction) => {
+    const run = await SimulationRun.findByPk(runId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    })
+    if (!run) throw new AppError(40401, '模拟运行不存在', 404)
+    const farm = await Farm.findByPk(run.farmId, { transaction })
+    if (!farm) throw new AppError(40401, '农场不存在', 404)
+    scopeService.ensureOwnerOrAdmin(user, farm.ownerUserId, '无权操作该模拟运行')
+    if (run.status !== 'paused') {
+      throw new AppError(40901, '请先暂停模拟后再修改生长周期', 409, { status: run.status })
+    }
+    await run.update({ durationDays }, { transaction })
+    return { run, farm }
+  })
+  emitRunProgress(outcome.run, outcome.farm.ownerUserId, true)
+  writeOperationLog({
+    user,
+    ip,
+    module: '模拟运行',
+    action: '修改模拟生长周期',
+    targetType: 'simulation_run',
+    targetId: runId,
+    detail: `运行 #${runId} 的模拟生长周期改为 ${durationDays} 天`,
+  })
+  return serializeRun(outcome.run, {
+    progressPct: computeProgressPct(outcome.run),
+  })
+}
+
+async function resetRun(runIdInput, user, options = {}) {
+  const runId = parseSimId(runIdInput, '模拟运行ID')
+  const { ip = null } = options
+  const outcome = await sequelize.transaction(async (transaction) => {
+    const run = await SimulationRun.findByPk(runId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    })
+    if (!run) throw new AppError(40401, '模拟运行不存在', 404)
+    const farm = await Farm.findByPk(run.farmId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    })
+    if (!farm) throw new AppError(40401, '农场不存在', 404)
+    scopeService.ensureOwnerOrAdmin(user, farm.ownerUserId, '无权操作该模拟运行')
+    if (!['running', 'paused'].includes(run.status)) {
+      throw new AppError(40901, '只有运行中或已暂停的模拟可以重置', 409, {
+        status: run.status,
+      })
+    }
+    const report = await SimulationReport.findOne({
+      where: { runId: run.id },
+      transaction,
+    })
+    if (report) {
+      throw new AppError(40901, '该模拟已生成报告，不能重置', 409, {
+        reportId: Number(report.id),
+      })
+    }
+    const runBatches = await SimulationRunBatch.findAll({
+      where: { runId: run.id },
+      attributes: ['batchId'],
+      transaction,
+    })
+    const batchIds = [...new Set(runBatches.map((item) => Number(item.batchId)))]
+    await EnvironmentObservation.destroy({
+      where: { runId: run.id },
+      transaction,
+    })
+    await SimulationWarning.destroy({
+      where: { runId: run.id },
+      transaction,
+    })
+    await FarmingRecord.destroy({
+      where: { simulationRunId: run.id },
+      transaction,
+    })
+    await SimulationRunBatch.destroy({
+      where: { runId: run.id },
+      transaction,
+    })
+    if (batchIds.length) {
+      await PlantingBatch.update(
+        { growthStatus: 'planned', riskStatus: 'normal' },
+        {
+          where: {
+            id: { [Op.in]: batchIds },
+            growthStatus: { [Op.ne]: 'harvested' },
+          },
+          transaction,
+        },
+      )
+    }
+    const previousRun = await SimulationRun.findOne({
+      where: {
+        farmId: farm.id,
+        id: { [Op.ne]: run.id },
+        status: 'completed',
+        currentDate: { [Op.ne]: null },
+      },
+      order: [
+        ['currentDate', 'DESC'],
+        ['id', 'DESC'],
+      ],
+      attributes: ['currentDate'],
+      transaction,
+    })
+    await farm.update(
+      { simulationCurrentDate: previousRun?.currentDate ?? null },
+      { transaction },
+    )
+    const now = new Date()
+    await run.update(
+      {
+        status: 'voided',
+        progressDays: 0,
+        currentDate: null,
+        finishedAt: now,
+        lastError: null,
+      },
+      { transaction },
+    )
+    return { run, farm, resetBatchCount: batchIds.length }
+  })
+  emitRunProgress(outcome.run, outcome.farm.ownerUserId, true)
+  writeOperationLog({
+    user,
+    ip,
+    module: '模拟运行',
+    action: '重置模拟运行',
+    targetType: 'simulation_run',
+    targetId: runId,
+    detail: `重置运行 #${runId}：作废当前运行，清除本次环境、预警、批次快照与自动填报农事，重置批次 ${outcome.resetBatchCount} 个`,
+  })
+  return {
+    reset: true,
+    runId,
+    status: 'voided',
+    batchCount: outcome.resetBatchCount,
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1771,6 +2194,11 @@ async function advanceRun(runIdInput, payload, user, options = {}) {
     processed += 1
     ownerUserId = step.farmOwnerUserId
     emitWarningCreationEvents(step.newWarnings, ownerUserId)
+    emitWarningUpdateEvents(step.eventDayFinalized, ownerUserId)
+    if (step.hazardReminders?.length) {
+      emitHazardReminderEvents(step.hazardReminders, ownerUserId)
+      await notifyHazardReminderAdmins(step)
+    }
     if (step.newWarnings.length > 0) {
       newWarnings.push(...step.newWarnings)
       stoppedForWarning = true
@@ -1971,7 +2399,7 @@ async function completeRunInternal(runId, options = {}) {
     if (!farm) throw new AppError(40901, '模拟运行关联的农场不存在', 409)
     if (!auto) {
       scopeService.ensureOwnerOrAdmin(actor, farm.ownerUserId, '无权操作该模拟运行')
-      if (run.status !== 'running') {
+      if (!['running', 'paused'].includes(run.status)) {
         throw new AppError(40901, '该模拟运行已结束，不能重复结束', 409, { status: run.status })
       }
       if (Number(run.progressDays) <= 0) {
@@ -2050,11 +2478,33 @@ async function completeRunInternal(runId, options = {}) {
       unhandledByBatch.set(batchId, list.filter((item) => item.status === 'unhandled').length)
     }
 
+    const lastSimDate =
+      toDateOnly(run.currentDate) ||
+      (Number(run.progressDays) > 0
+        ? shiftDateString(toDateOnly(run.baseDate), Number(run.progressDays) - 1)
+        : null)
+    const effectiveCycle =
+      run.durationDays == null ? Number(run.progressDays || 0) : Number(run.durationDays)
     let totalExpectedYield = 0
     let totalAdjustedYield = 0
     for (const bc of ctx.batchContexts) {
       const { runBatch, batch } = bc
       const batchWarnings = warningsByBatch.get(Number(runBatch.batchId)) || []
+      let nextGrowth = runBatch.growthStatus
+      if (batch.growthStatus === 'harvested') {
+        nextGrowth = 'harvested'
+      } else if (
+        batch.growthStatus === 'planned' &&
+        lastSimDate &&
+        toDateOnly(batch.plantingDate) > lastSimDate
+      ) {
+        nextGrowth = 'planned'
+      } else if (effectiveCycle > Number(batch.growthCycleDays)) {
+        nextGrowth = 'harvestable'
+      } else {
+        nextGrowth = 'growing'
+      }
+      const canEstimateYield = nextGrowth === 'harvestable' || nextGrowth === 'harvested'
       let calc
       try {
         calc = engine.computeBatchYield({
@@ -2073,9 +2523,10 @@ async function completeRunInternal(runId, options = {}) {
       const riskStatus = computeRiskState(runBatch.riskStatus, batchWarnings)
       await runBatch.update(
         {
+          growthStatus: nextGrowth,
           expectedYield: calc.expectedYield,
-          adjustedYield: calc.adjustedYield,
-          lossRate: calc.lossRate,
+          adjustedYield: canEstimateYield ? calc.adjustedYield : null,
+          lossRate: canEstimateYield ? calc.lossRate : null,
           unhandledWarningCount: calc.unhandledWarningCount,
           riskStatus,
         },
@@ -2083,23 +2534,19 @@ async function completeRunInternal(runId, options = {}) {
       )
       if (batch.growthStatus !== 'harvested') {
         const updates = {}
-        if (batch.growthStatus !== runBatch.growthStatus) {
-          updates.growthStatus = runBatch.growthStatus
+        if (batch.growthStatus !== nextGrowth) {
+          updates.growthStatus = nextGrowth
         }
         if (batch.riskStatus !== riskStatus) updates.riskStatus = riskStatus
         if (Object.keys(updates).length > 0) await batch.update(updates, { transaction })
       }
       totalExpectedYield += Number(calc.expectedYield)
-      totalAdjustedYield += Number(calc.adjustedYield)
+      if (canEstimateYield) totalAdjustedYield += Number(calc.adjustedYield)
     }
     totalExpectedYield = round2(totalExpectedYield)
     totalAdjustedYield = round2(totalAdjustedYield)
 
-    const lastDate =
-      toDateOnly(run.currentDate) ||
-      (Number(run.progressDays) > 0
-        ? shiftDateString(toDateOnly(run.baseDate), Number(run.progressDays) - 1)
-        : null)
+    const lastDate = lastSimDate
     if (lastDate) {
       run.currentDate = lastDate
       farm.simulationCurrentDate = lastDate
@@ -2483,13 +2930,15 @@ async function replayRun(runIdInput, user, options = {}) {
           })
           continue
         }
+        const canEstimateYield =
+          runBatch.growthStatus === 'harvestable' || runBatch.growthStatus === 'harvested'
         yieldChecked += 1
         expectedTotal += Number(calc.expectedYield)
-        expectedTotalAdjusted += Number(calc.adjustedYield)
+        if (canEstimateYield) expectedTotalAdjusted += Number(calc.adjustedYield)
         const fields = [
           ['expectedYield', calc.expectedYield],
-          ['adjustedYield', calc.adjustedYield],
-          ['lossRate', calc.lossRate],
+          ['adjustedYield', canEstimateYield ? calc.adjustedYield : null],
+          ['lossRate', canEstimateYield ? calc.lossRate : null],
           ['unhandledWarningCount', calc.unhandledWarningCount],
         ]
         for (const [field, expectedValue] of fields) {
@@ -2685,7 +3134,13 @@ async function runAutoWorker(runId) {
       if (step.state === 'day_processed') {
         emitRunProgress(step.run, step.farmOwnerUserId, false)
         emitWarningCreationEvents(step.newWarnings, step.farmOwnerUserId)
+        emitWarningUpdateEvents(step.eventDayFinalized, step.farmOwnerUserId)
+        if (step.hazardReminders?.length) {
+          emitHazardReminderEvents(step.hazardReminders, step.farmOwnerUserId)
+          await notifyHazardReminderAdmins(step)
+        }
         await yieldToEventLoop()
+        if (AUTO_STEP_INTERVAL_MS > 0) await workerDelay(AUTO_STEP_INTERVAL_MS)
         continue
       }
       break
@@ -2767,6 +3222,10 @@ module.exports = {
   listRuns,
   getRunDetail,
   advanceRun,
+  pauseRun,
+  resumeRun,
+  updateRunDuration,
+  resetRun,
   switchRunMode,
   finishRun,
   replayRun,

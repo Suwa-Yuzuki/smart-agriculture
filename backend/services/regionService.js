@@ -118,9 +118,9 @@ function fitDisplayName(base, suffix) {
 }
 
 /**
- * 区域显示名算法（设计 3.8 / 6.2）：
+ * 2.1 区域显示名算法：
  * - 品种为空或命中泛化词：基名只用作物名，泛化词不进入标题并置 generic_warning；
- * - 同农场同作物已有 N 个区域时，新区域按 A、B、C…追加 `[字母区]`；
+ * - 不再按作物是否重名判断，所有区域按创建顺序统一追加 `[A区]`、`[B区]`、`[C区]`；
  * - 仍然冲突则继续递增字母，保证农场内 display_name 唯一。
  */
 function generateRegionNaming({ crop, regions, excludeRegionId = null, genericTerms = [] }) {
@@ -132,20 +132,21 @@ function generateRegionNaming({ crop, regions, excludeRegionId = null, genericTe
   const genericWarning = Boolean(variety && genericTerms.includes(variety))
   const base = variety && !genericWarning ? `${crop.name}(${variety})` : crop.name
   const usedNames = new Set(others.map((region) => region.displayName))
-  const sameCropCount = others.filter(
-    (region) => region.cropId != null && Number(region.cropId) === Number(crop.id),
-  ).length
 
-  let displayName
-  if (sameCropCount === 0 && !usedNames.has(fitDisplayName(base, ''))) {
-    displayName = fitDisplayName(base, '')
+  let letterIndex
+  if (excludeRegionId !== null && excludeRegionId !== undefined) {
+    const ordered = [...regions].sort((a, b) => Number(a.id) - Number(b.id))
+    const currentIndex = ordered.findIndex(
+      (region) => Number(region.id) === Number(excludeRegionId),
+    )
+    letterIndex = currentIndex >= 0 ? currentIndex + 1 : others.length + 1
   } else {
-    let letterIndex = Math.max(sameCropCount, 1)
+    letterIndex = others.length + 1
+  }
+  let displayName = fitDisplayName(base, `[${indexToLetters(letterIndex)}区]`)
+  while (usedNames.has(displayName)) {
+    letterIndex += 1
     displayName = fitDisplayName(base, `[${indexToLetters(letterIndex)}区]`)
-    while (usedNames.has(displayName)) {
-      letterIndex += 1
-      displayName = fitDisplayName(base, `[${indexToLetters(letterIndex)}区]`)
-    }
   }
   return { displayName, varietyLabel, genericWarning }
 }

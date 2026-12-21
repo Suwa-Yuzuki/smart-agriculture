@@ -7,6 +7,9 @@ const {
   FarmConfigRegion,
   SimulationConfigMetric,
   SimulationDetector,
+  SimulationRun,
+  PlantingBatch,
+  ApprovalRequest,
   Crop,
   CropCondition,
   ClimateLocation,
@@ -413,13 +416,19 @@ function serializeMetricRow(metric) {
 
 function serializeDetectorRow(detector) {
   const def = CONDITION_MAP[detector.metricKey]
+  const metricKeys = CONDITION_DEFINITIONS.filter((item) => item.numeric).map((item) => item.key)
   return {
     id: detector.id,
-    configRegionId: detector.configRegionId,
+    configVersionId:
+      detector.configVersionId == null ? null : Number(detector.configVersionId),
+    configRegionId:
+      detector.configRegionId == null ? null : Number(detector.configRegionId),
+    detectorScope: detector.detectorScope || (detector.configRegionId ? 'region' : 'external'),
     detectorCode: detector.detectorCode,
     name: detector.name,
-    metricKey: detector.metricKey,
-    metricLabel: def?.label || null,
+    metricKey: detector.metricKey ?? null,
+    metricLabel: detector.metricKey ? def?.label || null : '全部监测指标',
+    metricKeys,
     status: detector.status,
     remark: detector.remark ?? null,
     createdAt: toZonedIsoString(detector.createdAt),
@@ -619,6 +628,35 @@ async function findLatestVersion(farmId, options = {}) {
     transaction: options.transaction,
     lock: options.lock ? options.transaction.LOCK.UPDATE : undefined,
   })
+}
+
+async function findCurrentConfigVersion(farm, options = {}) {
+  if (farm?.activeConfigVersionId) {
+    const active = await FarmConfigVersion.findOne({
+      where: { id: farm.activeConfigVersionId, farmId: farm.id },
+      transaction: options.transaction,
+      lock: options.lock ? options.transaction.LOCK.UPDATE : undefined,
+    })
+    if (active) return active
+  }
+  return findLatestVersion(farm.id, options)
+}
+
+async function assertNoActiveSimulation(farm, options = {}) {
+  const activeRun = await SimulationRun.findOne({
+    where: {
+      farmId: farm.id,
+      status: { [Op.in]: ['running', 'paused'] },
+    },
+    attributes: ['id', 'status'],
+    transaction: options.transaction,
+  })
+  if (activeRun) {
+    throw conflict('该农场存在进行中或已暂停的模拟运行，暂停或重置并结束后才能修改配置', {
+      runId: Number(activeRun.id),
+      runStatus: activeRun.status,
+    })
+  }
 }
 
 async function findPendingVersion(farmId, options = {}) {
@@ -844,9 +882,30 @@ async function copySnapshotContent(sourceVersionId, targetVersionId, options = {
     await SimulationDetector.bulkCreate(
       detectors.map((detector) => ({
         configRegionId: regionIdMap.get(Number(detector.configRegionId)),
+        configVersionId: targetVersionId,
+        detectorScope: detector.detectorScope || 'region',
         detectorCode: detector.detectorCode,
         name: detector.name,
         metricKey: detector.metricKey,
+        status: detector.status,
+        remark: detector.remark ?? null,
+      })),
+      { transaction },
+    )
+  }
+  const externalDetectors = await SimulationDetector.findAll({
+    where: { configVersionId: sourceVersionId, detectorScope: 'external' },
+    transaction,
+  })
+  if (externalDetectors.length > 0) {
+    await SimulationDetector.bulkCreate(
+      externalDetectors.map((detector) => ({
+        configVersionId: targetVersionId,
+        configRegionId: null,
+        detectorScope: 'external',
+        detectorCode: detector.detectorCode,
+        name: detector.name,
+        metricKey: null,
         status: detector.status,
         remark: detector.remark ?? null,
       })),
@@ -907,19 +966,34 @@ async function createInitialConfigVersion(farm, options = {}) {
     transaction: options.transaction,
     lock: Boolean(options.transaction),
   })
-  if (existing) return existing
+  if (existing) {
+    if (
+      existing.status !== 'approved' ||
+      Number(farm.activeConfigVersionId) !== Number(existing.id)
+    ) {
+      await existing.update({ status: 'approved' }, { transaction: options.transaction })
+      await farm.update({ activeConfigVersionId: existing.id }, { transaction: options.transaction })
+    }
+    return existing
+  }
   const version = await FarmConfigVersion.create(
     {
       farmId: farm.id,
       versionNo: 1,
       climateLocationId: farm.climateLocationId ?? null,
-      status: 'draft',
+      status: 'approved',
       referenceVersion: null,
       createdBy: options.createdBy ?? farm.createdBy ?? null,
+      submittedBy: options.createdBy ?? farm.createdBy ?? null,
+      submittedAt: new Date(),
+      reviewedBy: options.createdBy ?? farm.createdBy ?? null,
+      reviewedAt: new Date(),
+      reviewComment: '2.1 唯一配置，直接生效',
     },
     { transaction: options.transaction },
   )
   await syncSnapshotWithLiveRegions(version, farm, { transaction: options.transaction })
+  await farm.update({ activeConfigVersionId: version.id }, { transaction: options.transaction })
   return version
 }
 
@@ -943,28 +1017,29 @@ async function createNextDraftVersion(farm, sourceVersion, actorUser, options = 
 }
 
 /**
- * 取得当前可编辑的 draft 版本：
- * pending -> 409；最新是 draft -> 直接复用；最新是 approved/rejected -> 版本号+1 并从最新版本复制。
- * 调用方必须锁定农场行并处于事务中。
+ * 2.1：每个农场只保留一份配置。这里只负责取得唯一配置；不存在时才创建。
  */
 async function getOrCreateDraftVersion(farm, user, options = {}) {
   const transaction = options.transaction
-  await assertNoPendingVersion(farm, { transaction })
-  const latest = await findLatestVersion(farm.id, {
+  await assertNoActiveSimulation(farm, { transaction })
+  const current = await findCurrentConfigVersion(farm, {
     transaction,
     lock: Boolean(transaction),
   })
-  if (latest && latest.status === 'draft') {
-    return { version: latest, created: false }
+  if (current) {
+    if (
+      current.status !== 'approved' ||
+      Number(farm.activeConfigVersionId) !== Number(current.id)
+    ) {
+      await current.update({ status: 'approved' }, { transaction })
+      await farm.update({ activeConfigVersionId: current.id }, { transaction })
+    }
+    return { version: current, created: false }
   }
-  if (!latest) {
-    const version = await createInitialConfigVersion(farm, {
-      transaction,
-      createdBy: getActorId(user),
-    })
-    return { version, created: true }
-  }
-  const version = await createNextDraftVersion(farm, latest, user, { transaction })
+  const version = await createInitialConfigVersion(farm, {
+    transaction,
+    createdBy: getActorId(user),
+  })
   return { version, created: true }
 }
 
@@ -975,20 +1050,20 @@ async function getOrCreateDraftVersion(farm, user, options = {}) {
 async function finalizeAdminVersion(version, farm, user, options = {}) {
   ensureAdminRole(user)
   const transaction = options.transaction
-  if (version.status !== 'draft') {
-    throw conflict('仅草稿版本可由管理员直接生效', { status: version.status })
+  if (version.status !== 'approved') {
+    await version.update(
+      {
+        status: 'approved',
+        reviewedBy: getActorId(user),
+        reviewedAt: new Date(),
+        reviewComment: options.comment || '2.1 唯一配置，直接生效',
+      },
+      { transaction },
+    )
   }
-  await assertNoPendingVersion(farm, { transaction })
-  await version.update(
-    {
-      status: 'approved',
-      reviewedBy: getActorId(user),
-      reviewedAt: new Date(),
-      reviewComment: options.comment || '管理员直接配置，自动通过',
-    },
-    { transaction },
-  )
-  await farm.update({ activeConfigVersionId: version.id }, { transaction })
+  if (Number(farm.activeConfigVersionId) !== Number(version.id)) {
+    await farm.update({ activeConfigVersionId: version.id }, { transaction })
+  }
   return version
 }
 
@@ -1020,9 +1095,8 @@ async function rejectPendingConfigVersion(version, reviewerId, options = {}) {
 }
 
 /**
- * 解析“可编辑版本”：用户仅能编辑最新 draft；管理员编辑最新版本时，
- * 若最新版本不是 draft，会自动复制生成新 draft 并直接生效（由调用方 finalize）。
- * 返回新旧 config_region_id 映射，供阈值/侦测器请求定位快照区域。
+ * 2.1：每个农场仅有一份配置，任何配置维护请求都落到该唯一配置。
+ * 配置版本审批已取消，因此不再产生新版本、不再校验版本状态。
  */
 async function prepareEditableVersion(versionId, user, options = {}) {
   const transaction = options.transaction
@@ -1036,68 +1110,14 @@ async function prepareEditableVersion(versionId, user, options = {}) {
   if (farm.status !== 'active') {
     throw conflict('农场已停用，配置不可修改', { status: farm.status })
   }
-  const version = await FarmConfigVersion.findByPk(versionId, {
-    transaction,
-    lock: transaction ? transaction.LOCK.UPDATE : undefined,
-  })
-  if (!version) throw new AppError(40401, '配置版本不存在', 404)
-  await assertNoPendingVersion(farm, { transaction })
-  const latest = await findLatestVersion(farm.id, {
-    transaction,
-    lock: Boolean(transaction),
-  })
-  if (!latest) throw conflict('农场暂无配置版本，请先创建配置版本')
-  if (Number(latest.id) !== Number(version.id)) {
-    throw conflict('只能修改最新配置版本', {
-      latestVersionId: latest.id,
-      latestVersionNo: latest.versionNo,
-      latestVersionStatus: latest.status,
-    })
-  }
-  const adminMode = hasAdminRole(user)
-
-  if (!adminMode) {
-    if (version.status !== 'draft') {
-      throw conflict(
-        version.status === 'approved'
-          ? '仅草稿版本可修改，请先创建新的配置版本'
-          : '该配置版本已驳回，请新建配置版本后再修改',
-        { status: version.status },
-      )
-    }
-    return {
-      version,
-      farm,
-      adminApprove: false,
-      createdNewVersion: false,
-      regionIdMap: await identityRegionIdMap(version.id, { transaction }),
-      previousVersionId: version.id,
-    }
-  }
-
-  // 管理员：pending 已由 assertNoPendingVersion 拦截。
-  // 已有 draft 时直接修改该 draft，保持 draft 等待管理员提交（与前端“创建草稿→编辑→提交”流程一致）；
-  // 直接编辑 latest approved/rejected 且没有 draft 时，生成副本并直接 approved+active。
-  if (version.status === 'draft') {
-    return {
-      version,
-      farm,
-      adminApprove: false,
-      createdNewVersion: false,
-      regionIdMap: await identityRegionIdMap(version.id, { transaction }),
-      previousVersionId: version.id,
-    }
-  }
-  if (version.status === 'pending') {
-    throw conflict('该配置版本待审批，请先处理审批', { status: version.status })
-  }
-  const newVersion = await createNextDraftVersion(farm, version, user, { transaction })
+  await assertNoActiveSimulation(farm, { transaction })
+  const { version, created } = await getOrCreateDraftVersion(farm, user, { transaction })
   return {
-    version: newVersion,
+    version,
     farm,
-    adminApprove: true,
-    createdNewVersion: true,
-    regionIdMap: await buildRegionIdMap(version.id, newVersion.id, { transaction }),
+    adminApprove: false,
+    createdNewVersion: Boolean(created),
+    regionIdMap: await identityRegionIdMap(version.id, { transaction }),
     previousVersionId: version.id,
   }
 }
@@ -1124,6 +1144,14 @@ async function getVersionDetailInternal(version, farm, options = {}) {
     transaction,
   })
   const metricsView = await buildMetricsViewForConfigRegions(regions, { transaction })
+  const externalDetectorRows = await SimulationDetector.findAll({
+    where: { configVersionId: version.id, detectorScope: 'external' },
+    order: [['id', 'ASC']],
+    transaction,
+  })
+  const externalDetectors = externalDetectorRows.map((detector) =>
+    serializeDetectorRow(detector.toJSON ? detector.toJSON() : detector),
+  )
   const crops = await loadCropsMap(
     regions.map((region) => region.cropId),
     { transaction },
@@ -1193,6 +1221,8 @@ async function getVersionDetailInternal(version, farm, options = {}) {
     farmConfigRegions: regionDetails,
     metrics: metricsView.metrics,
     detectors: metricsView.detectors,
+    externalDetector: externalDetectors[0] || null,
+    externalDetectors,
     latestConfigVersion: latestVersion
       ? {
           id: latestVersion.id,
@@ -1230,6 +1260,9 @@ async function listVersions(user, query = {}) {
     if (!farm) throw new AppError(40401, '农场不存在', 404)
     ensureOwnerOrAdmin(user, farm, '无权访问该农场的配置版本')
     where.farmId = farmId
+    const current = await findCurrentConfigVersion(farm)
+    if (!current) return { list: [], total: 0, page, pageSize }
+    where.id = current.id
   } else if (!scopeService.isAdmin(user)) {
     const farmIds = await scopeService.getAccessibleFarmIds(user)
     if (farmIds.length === 0) {
@@ -1679,25 +1712,27 @@ async function resetMetrics(versionId, payload, user) {
 }
 
 function normalizeDetectorCode(value) {
-  const code = normalizeRequiredString(value)
-  if (!code) throw badRequest('侦测器编码不能为空')
+  const code = normalizeOptionalString(value)
+  if (!code) return null
   if (code.length > 50) throw badRequest('侦测器编码不能超过50个字符')
   return code
 }
 
 function normalizeDetectorName(value) {
-  const name = normalizeRequiredString(value)
-  if (!name) throw badRequest('侦测器名称不能为空')
+  const name = normalizeOptionalString(value)
+  if (!name) return null
   if (name.length > 100) throw badRequest('侦测器名称不能超过100个字符')
   return name
 }
 
-function normalizeDetectorMetricKey(value) {
-  const metricKey = normalizeRequiredString(value)
-  if (!CONDITION_MAP[metricKey]) {
-    throw badRequest('侦测器指标不正确')
+function normalizeDetectorScope(value, configRegionId) {
+  if (value === undefined || value === null || value === '') {
+    return configRegionId ? 'region' : 'external'
   }
-  return metricKey
+  if (!['region', 'external'].includes(value)) {
+    throw badRequest('侦测器范围不正确')
+  }
+  return value
 }
 
 function normalizeDetectorStatus(value) {
@@ -1719,101 +1754,174 @@ function detectorResponse(detector, version, farm) {
   }
 }
 
+async function generateUniqueDetectorCode(baseCode, versionId, transaction) {
+  const base = String(baseCode || 'DET').slice(0, 44)
+  let candidate = base
+  let index = 2
+  while (
+    await SimulationDetector.findOne({
+      where: { configVersionId: versionId, detectorCode: candidate },
+      transaction,
+    })
+  ) {
+    candidate = `${base}-${index}`
+    index += 1
+  }
+  return candidate
+}
+
+async function generateUniqueDetectorName(baseName, versionId, transaction) {
+  const base = Array.from(String(baseName || '模拟侦测器')).slice(0, 90).join('')
+  let candidate = base
+  let index = 2
+  while (
+    await SimulationDetector.findOne({
+      where: { configVersionId: versionId, name: candidate },
+      transaction,
+    })
+  ) {
+    candidate = `${base}${index}`
+    index += 1
+  }
+  return candidate
+}
+
+async function getDetectorInCurrentVersion(detectorId, context, transaction) {
+  const detector = await SimulationDetector.findOne({
+    where: { id: detectorId, configVersionId: context.version.id },
+    transaction,
+  })
+  if (!detector) {
+    throw new AppError(40401, '侦测器不存在或不属于当前配置', 404)
+  }
+  return detector
+}
+
 async function addDetector(versionId, payload, user) {
   return sequelize.transaction(async (transaction) => {
-    const configRegionId = normalizeId(
-      payload?.configRegionId ?? payload?.regionId ?? payload?.farmConfigRegionId,
-      '配置区域快照ID',
+    const rawRegionId =
+      payload?.configRegionId ?? payload?.regionId ?? payload?.farmConfigRegionId
+    const configRegionId =
+      rawRegionId === undefined || rawRegionId === null || rawRegionId === ''
+        ? null
+        : normalizeId(rawRegionId, '配置区域快照ID')
+    const scope = normalizeDetectorScope(
+      payload?.scope ?? payload?.detectorScope,
+      configRegionId,
     )
-    const detectorCode = normalizeDetectorCode(payload?.detectorCode)
-    const name = normalizeDetectorName(payload?.name)
-    const metricKey = normalizeDetectorMetricKey(payload?.metricKey)
     const status = normalizeDetectorStatus(payload?.status) || 'active'
     const remark = normalizeOptionalString(payload?.remark)
     if (remark && remark.length > 255) throw badRequest('侦测器备注不能超过255个字符')
 
     const context = await prepareEditableVersion(versionId, user, { transaction })
-    const targetRegionId = context.regionIdMap.get(Number(configRegionId))
-    if (!targetRegionId) {
-      throw badRequest('配置区域快照不属于该配置版本')
+    let region = null
+    let climate = null
+    if (scope === 'external') {
+      const existing = await SimulationDetector.findOne({
+        where: { configVersionId: context.version.id, detectorScope: 'external' },
+        transaction,
+      })
+      if (existing) {
+        throw conflict('每个农场只能配置一个外部气候侦测器', { detectorId: existing.id })
+      }
+      climate = await ClimateLocation.findByPk(
+        context.version.climateLocationId ?? context.farm.climateLocationId,
+        { transaction },
+      )
+    } else {
+      if (!configRegionId) throw badRequest('区域侦测器必须指定区域')
+      const targetRegionId = context.regionIdMap.get(Number(configRegionId))
+      if (!targetRegionId) {
+        throw badRequest('配置区域快照不属于该配置版本')
+      }
+      region = await FarmConfigRegion.findOne({
+        where: { id: targetRegionId, configVersionId: context.version.id },
+        transaction,
+      })
+      if (!region) throw badRequest('配置区域快照不属于该配置版本')
+      if (region.plantingMethod === 'open_field') {
+        throw badRequest('露天种植区域无需新增模拟侦测器，直接使用外部气候侦测器')
+      }
+      const existing = await SimulationDetector.findOne({
+        where: { configRegionId: region.id, detectorScope: 'region' },
+        transaction,
+      })
+      if (existing) {
+        throw conflict('每个区域最多配置一个模拟侦测器', { detectorId: existing.id })
+      }
     }
-    const region = await FarmConfigRegion.findOne({
-      where: { id: targetRegionId, configVersionId: context.version.id },
-      transaction,
-    })
-    if (!region) throw badRequest('配置区域快照不属于该配置版本')
 
-    const duplicate = await SimulationDetector.findOne({
-      where: { configRegionId: region.id, detectorCode },
-      transaction,
-    })
-    if (duplicate) {
-      throw conflict('同一区域内侦测器编码已存在', { detectorCode })
+    const providedCode = normalizeDetectorCode(payload?.detectorCode)
+    const providedName = normalizeDetectorName(payload?.name)
+    if (providedCode) {
+      const duplicateCode = await SimulationDetector.findOne({
+        where: { configVersionId: context.version.id, detectorCode: providedCode },
+        transaction,
+      })
+      if (duplicateCode) {
+        throw conflict('同一农场内侦测器编码已存在', { detectorCode: providedCode })
+      }
     }
+    const baseCode =
+      scope === 'external'
+        ? `DET-E${context.farm.id}`
+        : `DET-R${region.sourceRegionId ?? region.id}`
+    const baseName =
+      scope === 'external'
+        ? `${climate?.name || '农场'}外部气候侦测器`
+        : `${region.displayName}侦测器`
+    const detectorCode =
+      providedCode ||
+      (await generateUniqueDetectorCode(baseCode, context.version.id, transaction))
+    const name =
+      providedName ||
+      (await generateUniqueDetectorName(baseName, context.version.id, transaction))
+
     const detector = await SimulationDetector.create(
       {
-        configRegionId: region.id,
+        configVersionId: context.version.id,
+        configRegionId: region?.id ?? null,
+        detectorScope: scope,
         detectorCode,
         name,
-        metricKey,
+        metricKey: null,
         status,
         remark,
       },
       { transaction },
     )
-    if (context.adminApprove) {
-      await finalizeAdminVersion(context.version, context.farm, user, { transaction })
-    }
     return detectorResponse(detector, context.version, context.farm)
   })
-}
-
-async function locateDetectorContext(versionId, detectorId, transaction) {
-  const detector = await SimulationDetector.findByPk(detectorId, { transaction })
-  if (!detector) throw new AppError(40401, '侦测器不存在', 404)
-  const sourceRegion = await FarmConfigRegion.findByPk(detector.configRegionId, { transaction })
-  if (!sourceRegion) throw new AppError(40401, '侦测器所属区域快照不存在', 404)
-  if (Number(sourceRegion.configVersionId) !== Number(versionId)) {
-    throw badRequest('侦测器不属于该配置版本')
-  }
-  return { detector, sourceRegion }
-}
-
-async function findTargetDetectorInVersion(context, sourceRegion, detectorCode, transaction) {
-  let targetRegionId = context.regionIdMap.get(Number(sourceRegion.id))
-  if (!targetRegionId) {
-    const fallback = await FarmConfigRegion.findOne({
-      where: { configVersionId: context.version.id, displayName: sourceRegion.displayName },
-      transaction,
-    })
-    targetRegionId = fallback?.id
-  }
-  if (!targetRegionId) throw conflict('配置区域快照已不存在，请刷新后重试')
-  const detector = await SimulationDetector.findOne({
-    where: { configRegionId: targetRegionId, detectorCode },
-    transaction,
-  })
-  if (!detector) throw conflict('目标配置版本中未找到对应侦测器，请刷新后重试')
-  return detector
 }
 
 async function updateDetector(versionId, detectorIdInput, payload, user) {
   const detectorId = normalizeId(detectorIdInput, '侦测器ID')
   return sequelize.transaction(async (transaction) => {
-    const { detector: sourceDetector, sourceRegion } = await locateDetectorContext(
-      versionId,
-      detectorId,
-      transaction,
-    )
+    const context = await prepareEditableVersion(versionId, user, { transaction })
+    const detector = await getDetectorInCurrentVersion(detectorId, context, transaction)
     const updates = {}
     if (payload?.detectorCode !== undefined) {
-      updates.detectorCode = normalizeDetectorCode(payload.detectorCode)
+      const detectorCode = normalizeDetectorCode(payload.detectorCode)
+      if (!detectorCode) throw badRequest('侦测器编码不能为空')
+      if (detectorCode !== detector.detectorCode) {
+        const duplicate = await SimulationDetector.findOne({
+          where: {
+            configVersionId: context.version.id,
+            detectorCode,
+            id: { [Op.ne]: detector.id },
+          },
+          transaction,
+        })
+        if (duplicate) {
+          throw conflict('同一农场内侦测器编码已存在', { detectorCode })
+        }
+      }
+      updates.detectorCode = detectorCode
     }
     if (payload?.name !== undefined) {
-      updates.name = normalizeDetectorName(payload.name)
-    }
-    if (payload?.metricKey !== undefined) {
-      updates.metricKey = normalizeDetectorMetricKey(payload.metricKey)
+      const name = normalizeDetectorName(payload.name)
+      if (!name) throw badRequest('侦测器名称不能为空')
+      updates.name = name
     }
     if (payload?.status !== undefined) {
       updates.status = normalizeDetectorStatus(payload.status)
@@ -1826,62 +1934,24 @@ async function updateDetector(versionId, detectorIdInput, payload, user) {
     if (Object.keys(updates).length === 0) {
       throw badRequest('请提供需要修改的字段')
     }
-
-    const context = await prepareEditableVersion(versionId, user, { transaction })
-    const targetDetector = await findTargetDetectorInVersion(
-      context,
-      sourceRegion,
-      sourceDetector.detectorCode,
-      transaction,
-    )
-    if (
-      updates.detectorCode !== undefined &&
-      updates.detectorCode !== targetDetector.detectorCode
-    ) {
-      const duplicate = await SimulationDetector.findOne({
-        where: {
-          configRegionId: targetDetector.configRegionId,
-          detectorCode: updates.detectorCode,
-          id: { [Op.ne]: targetDetector.id },
-        },
-        transaction,
-      })
-      if (duplicate) throw conflict('同一区域内侦测器编码已存在', { detectorCode: updates.detectorCode })
-    }
-    await targetDetector.update(updates, { transaction })
-    if (context.adminApprove) {
-      await finalizeAdminVersion(context.version, context.farm, user, { transaction })
-    }
-    return detectorResponse(targetDetector, context.version, context.farm)
+    await detector.update(updates, { transaction })
+    return detectorResponse(detector, context.version, context.farm)
   })
 }
 
 async function deleteDetector(versionId, detectorIdInput, user) {
   const detectorId = normalizeId(detectorIdInput, '侦测器ID')
   return sequelize.transaction(async (transaction) => {
-    const { detector: sourceDetector, sourceRegion } = await locateDetectorContext(
-      versionId,
-      detectorId,
-      transaction,
-    )
     const context = await prepareEditableVersion(versionId, user, { transaction })
-    const targetDetector = await findTargetDetectorInVersion(
-      context,
-      sourceRegion,
-      sourceDetector.detectorCode,
-      transaction,
-    )
+    const detector = await getDetectorInCurrentVersion(detectorId, context, transaction)
     const result = {
-      ...serializeDetectorRow(targetDetector.toJSON()),
+      ...serializeDetectorRow(detector.toJSON()),
       deleted: true,
       configVersionId: context.version.id,
       versionNo: context.version.versionNo,
       versionStatus: context.version.status,
     }
-    await targetDetector.destroy({ transaction })
-    if (context.adminApprove) {
-      await finalizeAdminVersion(context.version, context.farm, user, { transaction })
-    }
+    await detector.destroy({ transaction })
     result.versionStatus = context.version.status
     result.active = Boolean(
       context.farm && Number(context.farm.activeConfigVersionId) === Number(context.version.id),
@@ -1930,137 +2000,80 @@ async function ensureAllMetricsPresent(version, options = {}) {
 }
 
 async function submitVersion(versionId, payload = {}, user) {
-  const notificationRows = []
-  let approval = null
-  let outcome = null
-  outcome = await sequelize.transaction(async (transaction) => {
+  void payload
+  const initial = await FarmConfigVersion.findByPk(versionId)
+  if (!initial) throw new AppError(40401, '配置不存在', 404)
+  const farm = await getFarmEntity(initial.farmId)
+  ensureOwnerOrAdmin(user, farm, '无权访问该配置')
+  const { version } = await getOrCreateDraftVersion(farm, user)
+  await ensureAllMetricsPresent(version)
+  return {
+    ...serializeVersionSummary(version, farm, { latestVersion: version }),
+    approvalId: null,
+    adminDirect: false,
+    noApprovalRequired: true,
+    message: '2.1 已取消配置版本审批，请在农场页提交模拟前置审批',
+  }
+}
+
+async function deleteCurrentConfig(versionIdInput, user) {
+  const versionId = normalizeId(versionIdInput, '配置ID')
+  return sequelize.transaction(async (transaction) => {
     const initial = await FarmConfigVersion.findByPk(versionId, { transaction })
-    if (!initial) throw new AppError(40401, '配置版本不存在', 404)
+    if (!initial) throw new AppError(40401, '配置不存在', 404)
     const farm = await getFarmEntity(initial.farmId, { transaction, lock: true })
-    ensureOwnerOrAdmin(user, farm, '无权访问该配置版本')
+    ensureOwnerOrAdmin(user, farm, '无权删除该配置')
     if (farm.approvalStatus !== 'approved') {
-      throw conflict('农场审批通过后才能提交配置版本', { approvalStatus: farm.approvalStatus })
+      throw conflict('农场审批通过后才能维护配置', { approvalStatus: farm.approvalStatus })
     }
     if (farm.status !== 'active') {
-      throw conflict('农场已停用，不能提交配置版本', { status: farm.status })
+      throw conflict('农场已停用，不能删除配置', { status: farm.status })
     }
-    const version = await FarmConfigVersion.findByPk(versionId, {
+    await assertNoActiveSimulation(farm, { transaction })
+    const { version } = await getOrCreateDraftVersion(farm, user, { transaction })
+    if (Number(version.id) !== Number(versionId)) {
+      throw conflict('只能删除当前唯一配置')
+    }
+    const batchCount = await PlantingBatch.count({
+      where: { farmId: farm.id },
       transaction,
-      lock: transaction.LOCK.UPDATE,
     })
-    if (!version) throw new AppError(40401, '配置版本不存在', 404)
-    if (version.status === 'pending') {
-      throw conflict('该配置版本已提交，正在等待审批', { status: version.status })
+    if (batchCount > 0) {
+      throw conflict('农场已创建种植批次，当前配置不可删除', { batchCount })
     }
-    if (version.status !== 'draft') {
-      throw conflict('只有草稿版本可以提交', { status: version.status })
+    const runCount = await SimulationRun.count({
+      where: { farmId: farm.id },
+      transaction,
+    })
+    if (runCount > 0) {
+      throw conflict('农场已有模拟运行记录，当前配置不可删除', { runCount })
     }
-    await assertNoPendingVersion(farm, { transaction })
-    const latest = await findLatestVersion(farm.id, { transaction, lock: true })
-    if (!latest || Number(latest.id) !== Number(version.id)) {
-      throw conflict('只能提交最新的草稿配置版本', {
-        latestVersionId: latest?.id ?? null,
-        latestVersionNo: latest?.versionNo ?? null,
-      })
-    }
-
-    const actorId = getActorId(user)
-    const adminMode = hasAdminRole(user)
-    const now = new Date()
-    let approvalId = null
-
-    if (adminMode) {
-      const comment = normalizeOptionalString(payload?.comment)
-      if (comment && comment.length > 500) throw badRequest('审核意见不能超过500个字符')
-      await ensureAllMetricsPresent(version, { transaction })
-      await version.update(
-        {
-          status: 'approved',
-          submittedBy: version.submittedBy ?? actorId,
-          submittedAt: version.submittedAt ?? now,
-          reviewedBy: actorId,
-          reviewedAt: now,
-          reviewComment: comment || '管理员直接配置，自动通过',
-        },
-        { transaction },
-      )
-      await farm.update({ activeConfigVersionId: version.id }, { transaction })
-      const owner = await User.findByPk(farm.ownerUserId, {
-        attributes: ['id', 'realName', 'username'],
-        transaction,
-      })
-      const recipients = new Set([Number(farm.ownerUserId)])
-      if (version.submittedBy) recipients.add(Number(version.submittedBy))
-      const rows = await notificationService.createNotifications(
-        [...recipients].map((userId) => ({
-          userId,
-          type: 'approval_result',
-          title: '配置版本已通过并生效',
-          content: `农场「${farm.name}」的配置版本 v${version.versionNo} 已由管理员直接审核通过并生效。`,
-          targetType: 'farm_config_version',
-          targetId: version.id,
-        })),
-        { transaction, emit: false },
-      )
-      notificationRows.push(...rows)
-    } else {
-      if (Number(farm.ownerUserId) !== Number(actorId)) {
-        throw new AppError(40301, '只有农场负责人可以提交配置版本', 403)
-      }
-      await ensureAllMetricsPresent(version, { transaction })
-      await version.update(
-        {
+    await ApprovalRequest.update(
+      { status: 'voided', comment: '配置已删除，未完成的模拟审批自动作废' },
+      {
+        where: {
+          farmId: farm.id,
+          requestType: 'simulation_approval',
           status: 'pending',
-          submittedBy: actorId,
-          submittedAt: now,
         },
-        { transaction },
-      )
-      // 延迟 require，避免 farmConfigService <-> approvalService 循环依赖。
-      const approvalService = require('./approvalService')
-      approval = await approvalService.createApprovalRequest({
-        requestType: 'farm_config',
-        targetType: 'farm_config_version',
-        targetId: version.id,
-        farmId: farm.id,
-        submittedBy: actorId,
         transaction,
-      })
-      approvalId = approval.id
-      const submitter = await User.findByPk(actorId, {
-        attributes: ['id', 'realName', 'username'],
-        transaction,
-      })
-      const rows = await notificationService.notifyAdmins(
-        {
-          type: 'approval_pending',
-          title: '配置版本待审批',
-          content: `用户「${submitter?.realName || submitter?.username || actorId}」提交了农场「${farm.name}」的配置版本 v${version.versionNo}，请及时审批。`,
-          targetType: 'farm_config_version',
-          targetId: version.id,
-        },
-        { transaction, emit: false },
-      )
-      notificationRows.push(...rows)
-    }
-
-    const summary = serializeVersionSummary(
-      version,
-      farm,
-      { latestVersion: version },
+      },
     )
-    return {
-      ...summary,
-      approvalId,
-      adminDirect: adminMode,
-    }
+    await SimulationDetector.destroy({
+      where: { configVersionId: version.id },
+      transaction,
+    })
+    await FarmConfigRegion.destroy({
+      where: { configVersionId: version.id },
+      transaction,
+    })
+    await FarmConfigVersion.destroy({ where: { id: version.id }, transaction })
+    await farm.update(
+      { activeConfigVersionId: null, simulationCurrentDate: null },
+      { transaction },
+    )
+    return { deleted: true, configVersionId: Number(version.id) }
   })
-
-  // 事务提交后再发通知/事件。
-  const approvalService = require('./approvalService')
-  if (approvalService.emitNotificationRows) approvalService.emitNotificationRows(notificationRows)
-  if (approval) approvalService.emitApprovalUpdate(approval, 'created')
-  return outcome
 }
 
 module.exports = {
@@ -2080,8 +2093,10 @@ module.exports = {
   serializeDetectorRow,
   // 版本查询/序列化
   findLatestVersion,
+  findCurrentConfigVersion,
   findPendingVersion,
   assertNoPendingVersion,
+  assertNoActiveSimulation,
   serializeVersionSummary,
   getVersionDetail,
   listVersions,
@@ -2104,4 +2119,5 @@ module.exports = {
   updateDetector,
   deleteDetector,
   submitVersion,
+  deleteCurrentConfig,
 }

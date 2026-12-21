@@ -4,7 +4,12 @@ module.exports = (sequelize, DataTypes) =>
     {
       id: { type: DataTypes.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
       requestType: {
-        type: DataTypes.ENUM('farm_application', 'farm_config', 'report_review'),
+        type: DataTypes.ENUM(
+          'farm_application',
+          'farm_config',
+          'simulation_approval',
+          'report_review',
+        ),
         allowNull: false,
       },
       targetType: {
@@ -23,6 +28,7 @@ module.exports = (sequelize, DataTypes) =>
       reviewedBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       reviewedAt: { type: DataTypes.DATE, allowNull: true },
       comment: { type: DataTypes.STRING(1000), allowNull: true },
+      fingerprint: { type: DataTypes.STRING(64), allowNull: true },
     },
     {
       tableName: 'approval_requests',

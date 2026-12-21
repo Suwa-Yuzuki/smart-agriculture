@@ -90,6 +90,10 @@ function baseRecord(record) {
     amountUnit: plain.amountUnit,
     sourceTemplateId: plain.sourceTemplateId ?? null,
     sourceType: plain.sourceType,
+    simulationRunId:
+      plain.simulationRunId === null || plain.simulationRunId === undefined
+        ? null
+        : Number(plain.simulationRunId),
     status: plain.status,
     remark: plain.remark,
     referenceVersion: plain.referenceVersion,
@@ -469,7 +473,15 @@ async function updateRecord(recordId, payload = {}, user) {
     }
 
     let nextSourceType = record.sourceType
-    if (payload.sourceType !== undefined) {
+    if (record.sourceType === 'simulation') {
+      if (payload.sourceType !== undefined && payload.sourceType !== 'simulation') {
+        throw new AppError(40001, '模拟自动填报记录不能修改来源类型', 400)
+      }
+      nextSourceType = 'simulation'
+    } else if (payload.sourceType !== undefined) {
+      if (payload.sourceType === 'simulation') {
+        throw new AppError(40001, '手工记录不能改为模拟自动填报来源', 400)
+      }
       nextSourceType = parseEnumValue(payload.sourceType, SOURCE_TYPES, '来源类型')
     } else if (payload.sourceTemplateId !== undefined) {
       nextSourceType = payload.sourceTemplateId ? 'template' : 'manual'

@@ -139,7 +139,7 @@ function targetLabel(item) {
   const type = item.targetType || ''
   if (type.includes('warning')) return '关联预警'
   if (type.includes('report')) return '关联报告'
-  if (type.includes('config')) return '关联配置版本'
+  if (type.includes('config')) return '关联唯一配置'
   if (type.includes('farm')) return '关联农场'
   return ''
 }
@@ -229,7 +229,7 @@ function targetPath(item) {
   if (type.includes('report')) return `/${p}/reports?reportId=${id}`
   if (type.includes('warning')) return `/${p}/warnings?id=${id}`
   if (type.includes('config')) {
-    return isAdmin.value ? '/admin/approvals?type=farm_config' : `/${p}/simulation-config`
+    return `/${p}/simulation-config`
   }
   if (type.includes('farm')) return `/${p}/farms/${id}`
   return ''

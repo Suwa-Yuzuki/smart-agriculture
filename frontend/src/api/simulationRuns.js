@@ -20,6 +20,26 @@ export async function advanceSimulationRun(id, payload) {
   return data
 }
 
+export async function pauseSimulationRun(id) {
+  const { data } = await request.post(`/simulation-runs/${id}/pause`)
+  return data
+}
+
+export async function resumeSimulationRun(id) {
+  const { data } = await request.post(`/simulation-runs/${id}/resume`)
+  return data
+}
+
+export async function resetSimulationRun(id) {
+  const { data } = await request.post(`/simulation-runs/${id}/reset`)
+  return data
+}
+
+export async function updateSimulationRunDuration(id, payload) {
+  const { data } = await request.patch(`/simulation-runs/${id}/duration`, payload)
+  return data
+}
+
 export async function switchSimulationRunMode(id, payload) {
   const { data } = await request.patch(`/simulation-runs/${id}/mode`, payload)
   return data

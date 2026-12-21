@@ -266,6 +266,7 @@ async function getUserOverview(user) {
       `SELECT COUNT(*) AS batch_count,
               COALESCE(SUM(b.growth_status = 'planned'), 0) AS planned_batch_count,
               COALESCE(SUM(b.growth_status = 'growing'), 0) AS growing_batch_count,
+              COALESCE(SUM(b.growth_status = 'harvestable'), 0) AS harvestable_batch_count,
               COALESCE(SUM(b.growth_status = 'harvested'), 0) AS harvested_batch_count
          FROM planting_batches b
          JOIN farms f ON f.id = b.farm_id
@@ -367,8 +368,9 @@ async function getUserOverview(user) {
   const batchCount = toCount(batchRows[0]?.batch_count)
   const plannedBatchCount = toCount(batchRows[0]?.planned_batch_count)
   const growingBatchCount = toCount(batchRows[0]?.growing_batch_count)
+  const harvestableBatchCount = toCount(batchRows[0]?.harvestable_batch_count)
   const harvestedBatchCount = toCount(batchRows[0]?.harvested_batch_count)
-  const activeBatchCount = plannedBatchCount + growingBatchCount
+  const activeBatchCount = plannedBatchCount + growingBatchCount + harvestableBatchCount
 
   const runningCount = toCount(runAggRows[0]?.running_count)
   const autoRunningCount = toCount(runAggRows[0]?.auto_running_count)
@@ -411,6 +413,7 @@ async function getUserOverview(user) {
     activeBatchCount,
     plannedBatchCount,
     growingBatchCount,
+    harvestableBatchCount,
     harvestedBatchCount,
     currentSimulationDate,
     simulationStatus,
@@ -538,16 +541,17 @@ async function getAdminOverview(user) {
       `SELECT COUNT(*) AS batch_count,
               COALESCE(SUM(growth_status = 'planned'), 0) AS planned_batch_count,
               COALESCE(SUM(growth_status = 'growing'), 0) AS growing_batch_count,
+              COALESCE(SUM(growth_status = 'harvestable'), 0) AS harvestable_batch_count,
               COALESCE(SUM(growth_status = 'harvested'), 0) AS harvested_batch_count
          FROM planting_batches`,
       queryOptions,
     ),
     sequelize.query(
-      "SELECT COUNT(*) AS running_count FROM simulation_runs WHERE status = 'running'",
+      "SELECT COUNT(*) AS running_count FROM simulation_runs WHERE status IN ('running', 'paused')",
       queryOptions,
     ),
     sequelize.query(
-      "SELECT COUNT(*) AS pending_config_version_count FROM farm_config_versions WHERE status = 'pending'",
+      "SELECT COUNT(*) AS pending_simulation_approval_count FROM approval_requests WHERE request_type = 'simulation_approval' AND status = 'pending'",
       queryOptions,
     ),
     sequelize.query(
@@ -613,11 +617,15 @@ async function getAdminOverview(user) {
   const batchCount = toCount(batchRows[0]?.batch_count)
   const plannedBatchCount = toCount(batchRows[0]?.planned_batch_count)
   const growingBatchCount = toCount(batchRows[0]?.growing_batch_count)
+  const harvestableBatchCount = toCount(batchRows[0]?.harvestable_batch_count)
   const harvestedBatchCount = toCount(batchRows[0]?.harvested_batch_count)
-  const activeBatchCount = plannedBatchCount + growingBatchCount
+  const activeBatchCount = plannedBatchCount + growingBatchCount + harvestableBatchCount
   const runningSimulationCount = toCount(runRows[0]?.running_count)
 
-  const pendingConfigVersionCount = toCount(configRows[0]?.pending_config_version_count)
+  const pendingConfigVersionCount = 0
+  const pendingSimulationApprovalCount = toCount(
+    configRows[0]?.pending_simulation_approval_count,
+  )
 
   const reportCount = toCount(reportAggRows[0]?.report_count)
   const draftReportCount = toCount(reportAggRows[0]?.draft_count)
@@ -637,6 +645,7 @@ async function getAdminOverview(user) {
   const approvalByType = {
     farm_application: 0,
     farm_config: 0,
+    simulation_approval: 0,
     report_review: 0,
   }
   for (const row of approvalRows) {
@@ -646,7 +655,7 @@ async function getAdminOverview(user) {
   }
   const pendingApprovalCount =
     approvalByType.farm_application +
-    approvalByType.farm_config +
+    approvalByType.simulation_approval +
     approvalByType.report_review
 
   const unsubmittedReports = unsubmittedRows.map((row) => mapReport(row, 'admin'))
@@ -665,11 +674,13 @@ async function getAdminOverview(user) {
     activeFarmCount,
     pendingFarmApplicationCount,
     pendingConfigVersionCount,
+    pendingSimulationApprovalCount,
     pendingReportReviewCount: pendingReviewReportCount,
     pendingApprovalCount,
     regionCount,
     batchCount,
     activeBatchCount,
+    harvestableBatchCount,
     runningSimulationCount,
     pendingWarningCount,
     handledWarningCount,
@@ -680,6 +691,7 @@ async function getAdminOverview(user) {
       pendingTotal: pendingApprovalCount,
       pendingFarmApplicationCount,
       pendingConfigVersionCount,
+      pendingSimulationApprovalCount,
       pendingReportCount: pendingReviewReportCount,
       pendingRequestByType: approvalByType,
       farmsByApprovalStatus: {

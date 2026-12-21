@@ -31,7 +31,7 @@ $script:ColorInactive = [System.Drawing.Color]::FromArgb(136, 158, 145)
 function Show-LauncherError {
     param(
         [string]$Message,
-        [string]$Title = '智慧农业信息管理平台 2.0'
+        [string]$Title = '智慧农业信息管理平台 2.1'
     )
     [void][System.Windows.Forms.MessageBox]::Show(
         $Message,
@@ -593,7 +593,7 @@ try {
 
     $form = New-Object System.Windows.Forms.Form
     $script:Form = $form
-    $form.Text = '智慧农业信息管理平台 2.0 · 启动控制台'
+    $form.Text = '智慧农业信息管理平台 2.1 · 启动控制台'
     $form.ClientSize = New-Object System.Drawing.Size(1280, 820)
     $form.MinimumSize = New-Object System.Drawing.Size(1180, 700)
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
@@ -628,7 +628,7 @@ try {
     $header.Margin = New-Object System.Windows.Forms.Padding(0)
 
     $title = New-Object System.Windows.Forms.Label
-    $title.Text = '智慧农业信息管理平台 2.0'
+    $title.Text = '智慧农业信息管理平台 2.1'
     $title.AutoSize = $true
     $title.Location = New-Object System.Drawing.Point(28, 16)
     $title.Font = [System.Drawing.Font]::new('Microsoft YaHei UI', 21, [System.Drawing.FontStyle]::Bold)

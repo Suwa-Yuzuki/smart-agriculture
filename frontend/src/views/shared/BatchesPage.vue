@@ -98,7 +98,7 @@
         <div>
           <strong>{{ isAdmin ? '全部种植批次' : '我的种植批次' }}</strong>
           <small>
-            批次由农场区域操作栏“生长周期与采收”创建，本页提供查询、双状态展示与全过程追溯，不提供独立新增入口。
+            仅展示从农场“生长周期与采收”创建的批次；本页提供查询、双状态展示与全过程追溯，不提供独立新增入口。
           </small>
         </div>
         <el-tag type="info" effect="plain">共 {{ total }} 条</el-tag>
@@ -158,7 +158,7 @@
                 v-if="canPlan"
                 link
                 type="primary"
-                :disabled="!['planned', 'growing'].includes(row.growthStatus || row.status)"
+                :disabled="!isActiveBatchGrowthStatus(row.growthStatus || row.status)"
                 @click="generatePlan(row)"
               >
                 生成计划日程
@@ -292,9 +292,6 @@
             <el-descriptions-item label="预计亩产">
               {{ formatNumber(traceBatch.expectedYieldPerMu) }} kg
             </el-descriptions-item>
-            <el-descriptions-item label="参考版本" :span="2">
-              {{ traceBatch.referenceVersion || '-' }}
-            </el-descriptions-item>
           </el-descriptions>
 
           <div class="trace-section-title">农事记录</div>
@@ -322,6 +319,13 @@
             </el-table-column>
             <el-table-column label="作业人" min-width="100">
               <template #default="{ row }">{{ operatorNames(row) }}</template>
+            </el-table-column>
+            <el-table-column label="来源" width="115">
+              <template #default="{ row }">
+                <el-tag :type="farmingSourceTag(row)" size="small" effect="plain">
+                  {{ farmingSourceLabel(row) }}
+                </el-tag>
+              </template>
             </el-table-column>
             <el-table-column label="状态" width="80">
               <template #default="{ row }">
@@ -428,6 +432,8 @@ import {
   envMetricLabel,
   farmingOperationLabel,
   farmingOperationTag,
+  farmingSourceLabel,
+  farmingSourceTag,
   farmingStatusLabel,
   farmingStatusTag,
   growthStatusLabel,
@@ -435,6 +441,7 @@ import {
   harvestSourceLabel,
   harvestSourceTag,
   hazardLabel,
+  isActiveBatchGrowthStatus,
   reportStatusLabel,
   reportStatusTag,
   riskStatusLabel,

@@ -6,7 +6,7 @@ module.exports = (sequelize, DataTypes) =>
       runId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
       batchId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
       growthStatus: {
-        type: DataTypes.ENUM('planned', 'growing', 'harvested'),
+        type: DataTypes.ENUM('planned', 'growing', 'harvestable', 'harvested'),
         allowNull: false,
       },
       riskStatus: {

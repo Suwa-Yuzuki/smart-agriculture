@@ -1052,6 +1052,9 @@ async function performReview(reportId, payload, user, options = {}) {
       if (!runBatches.length) {
         throw new AppError(40901, '报告缺少批次结果，无法通过', 409)
       }
+      const harvestableRunBatches = runBatches.filter(
+        (runBatch) => runBatch.growthStatus === 'harvestable',
+      )
       const batchIds = runBatches.map((row) => Number(row.batchId))
       const batches = await PlantingBatch.findAll({
         where: { id: { [Op.in]: batchIds } },
@@ -1080,7 +1083,7 @@ async function performReview(reportId, payload, user, options = {}) {
       }
 
       const conflicts = []
-      for (const runBatch of runBatches) {
+      for (const runBatch of harvestableRunBatches) {
         const existing = harvestByBatch.get(Number(runBatch.batchId)) || []
         if (!existing.length) continue
         const batch = batchById.get(Number(runBatch.batchId))
@@ -1114,7 +1117,7 @@ async function performReview(reportId, payload, user, options = {}) {
         )
       }
 
-      for (const runBatch of runBatches) {
+      for (const runBatch of harvestableRunBatches) {
         const batch = batchById.get(Number(runBatch.batchId))
         const existing = harvestByBatch.get(Number(runBatch.batchId)) || []
         const resolution = existing.length ? resolutions.get(Number(runBatch.batchId)) : null

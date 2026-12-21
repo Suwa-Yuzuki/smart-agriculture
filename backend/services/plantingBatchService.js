@@ -20,7 +20,7 @@ const {
 const { getDateKeyInTimeZone } = require('../utils/datetime')
 const { serializePlantingBatch } = require('../utils/serializers')
 
-const BATCH_STATUSES = ['planned', 'growing', 'harvested', 'closed']
+const BATCH_STATUSES = ['planned', 'growing', 'harvestable', 'harvested']
 
 const batchIncludes = [
   { model: Crop, as: 'crop', attributes: ['id', 'name'] },

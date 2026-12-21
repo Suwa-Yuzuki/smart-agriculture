@@ -487,7 +487,7 @@ async function toggleStatus(row) {
   const label = next === 'active' ? '启用' : '停用'
   try {
     await ElMessageBox.confirm(
-      `确定${label}气候场景“${row.name}”吗？停用后不再允许新农场/新配置版本选用，已有历史数据保留。`,
+      `确定${label}气候场景“${row.name}”吗？停用后新农场与农场唯一配置将无法选用，已有历史数据保留。`,
       `${label}气候场景`,
       { type: 'warning', confirmButtonText: label, cancelButtonText: '取消' },
     )

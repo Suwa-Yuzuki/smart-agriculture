@@ -47,6 +47,7 @@ const OBSERVATION_SELECT = `
          f.name AS farm_name,
          o.region_id,
          r.display_name AS region_name,
+         r.planting_method,
          r.crop_id,
          c.name AS crop_name,
          c.variety AS crop_variety,
@@ -84,7 +85,7 @@ const OBSERVATION_SELECT = `
               AND b.farm_id = o.farm_id
               AND b.planting_date <= o.sim_date
               AND b.expected_harvest_date >= o.sim_date
-            ORDER BY CASE WHEN b.growth_status IN ('planned', 'growing') THEN 0 ELSE 1 END,
+            ORDER BY CASE WHEN b.growth_status IN ('planned', 'growing', 'harvestable') THEN 0 ELSE 1 END,
                      b.planting_date DESC,
                      b.id DESC
             LIMIT 1
@@ -148,6 +149,15 @@ function normalizeSourceType(value) {
     throw new AppError(40001, '数据来源不正确', 400)
   }
   return sourceType
+}
+
+function normalizeEnvironmentScope(value) {
+  if (value === undefined || value === null || value === '') return null
+  const scope = String(value).trim()
+  if (!['external', 'facility'].includes(scope)) {
+    throw new AppError(40001, '环境范围不正确', 400)
+  }
+  return scope
 }
 
 function normalizeGroupBy(value) {
@@ -334,6 +344,9 @@ async function resolveObservationFilters(query = {}, user, { metricRequired = fa
   const batchId = parsePositiveInt(query.batchId, '批次ID')
   const metricKey = normalizeMetricKey(query.metricKey, { required: metricRequired })
   const sourceType = normalizeSourceType(query.sourceType)
+  const environmentScope = normalizeEnvironmentScope(
+    query.environmentScope ?? query.scope,
+  )
 
   if (farmId) await assertFarmAccess(farmId, admin, currentUserId)
   if (regionId) await assertRegionAccess(regionId, admin, currentUserId)
@@ -351,6 +364,7 @@ async function resolveObservationFilters(query = {}, user, { metricRequired = fa
     batch,
     metricKey,
     sourceType,
+    environmentScope,
     filters: {
       userId: admin ? null : currentUserId,
       farmId,
@@ -359,6 +373,7 @@ async function resolveObservationFilters(query = {}, user, { metricRequired = fa
       batchId,
       metricKey,
       sourceType,
+      environmentScope,
     },
   }
 }
@@ -478,6 +493,7 @@ function serializeObservation(row) {
     farmName: row.farm_name ?? null,
     regionId: Number(row.region_id),
     regionName: row.region_name ?? null,
+    plantingMethod: row.planting_method ?? null,
     cropId: row.crop_id === null || row.crop_id === undefined ? null : Number(row.crop_id),
     cropName: row.crop_name ?? null,
     cropVariety: row.crop_variety ?? null,
@@ -509,9 +525,14 @@ async function listEnvironmentObservations(query = {}, user) {
   const base = await resolveObservationFilters(query, user)
   const range = parseDateRange(query, { maxDays: MAX_OBSERVATION_RANGE_DAYS })
   const { conditions, replacements } = buildObservationConditions(base)
+  if (base.environmentScope === 'external') {
+    conditions.push("r.planting_method = 'open_field'")
+  } else if (base.environmentScope === 'facility') {
+    conditions.push("r.planting_method <> 'open_field'")
+  }
   addDateConditions(conditions, replacements, range, 'o.sim_date')
 
-  const { page, pageSize, offset, limit } = parsePagination(query)
+  const { page, pageSize, offset, limit } = parsePagination(query, { maxPageSize: 500 })
   const [rows, countRows] = await Promise.all([
     sequelize.query(
       `${OBSERVATION_SELECT}
@@ -627,6 +648,11 @@ async function getEnvironmentObservationTrend(query = {}, user) {
     farmAlias: 'f',
     observationAlias: 'o',
   })
+  if (base.environmentScope === 'external') {
+    baseConditions.conditions.push("r.planting_method = 'open_field'")
+  } else if (base.environmentScope === 'facility') {
+    baseConditions.conditions.push("r.planting_method <> 'open_field'")
+  }
   let { startDate, endDate } = requestedRange
   if (!startDate || !endDate) {
     // 模拟日期可能早于或晚于真实日期：缺省窗口以当前筛选范围内的最新模拟日期为终点，而不是真实今日。

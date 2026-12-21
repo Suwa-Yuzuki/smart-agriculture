@@ -8,6 +8,7 @@ export const PLAN_STATUS_OPTIONS = [
 export const BATCH_STATUS_OPTIONS = [
   { value: 'planned', label: '计划中', tagType: 'info' },
   { value: 'growing', label: '生长中', tagType: 'warning' },
+  { value: 'harvestable', label: '可采收', tagType: 'success' },
   { value: 'harvested', label: '已采收', tagType: 'success' },
   { value: 'closed', label: '已关闭', tagType: 'danger' },
 ]

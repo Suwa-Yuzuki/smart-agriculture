@@ -5,30 +5,12 @@
         <div>
           <strong>种植模拟与环境配置</strong>
           <small>
-            按农场与配置版本维护区域种植方式、逐区域 12 项阈值与模拟侦测器；外部环境取农场气候场景。用户提交后需管理员审批通过，待审批/已驳回版本不可修改且不可开始模拟。
+            每农场仅一份配置，区域、阈值、侦测器与外部气候的修改直接生效；模拟前置审批请前往农场详情页提交并查看结果。
           </small>
         </div>
         <div class="head-actions">
           <el-button size="small" :loading="loading" @click="refreshAll">刷新</el-button>
-          <el-button
-            v-if="canCreateVersion"
-            size="small"
-            type="primary"
-            plain
-            :loading="creatingVersion"
-            @click="createVersion"
-          >
-            新建配置版本
-          </el-button>
-          <el-button
-            v-if="version?.status === 'draft' && canEditPermission"
-            size="small"
-            type="primary"
-            :loading="submittingVersion"
-            @click="submitVersion"
-          >
-            {{ isAdmin ? '提交生效' : '提交审批' }}
-          </el-button>
+          <el-button v-if="farmId" link type="primary" @click="goFarmDetail">查看农场详情</el-button>
         </div>
       </div>
 
@@ -50,65 +32,49 @@
             />
           </el-select>
         </div>
-        <div class="selector-item">
-          <span>配置版本</span>
-          <el-select
-            v-model="versionId"
-            filterable
-            :disabled="!farmId || versions.length === 0"
-            placeholder="暂无配置版本"
-            style="width: 240px"
-            @change="handleVersionSelect"
-          >
-            <el-option
-              v-for="item in sortedVersions"
-              :key="item.id"
-              :label="`v${item.versionNo ?? item.id} · ${configStatusLabel(item.status)}${String(item.id) === String(farm?.activeConfigVersionId) ? ' · 当前生效' : ''}`"
-              :value="item.id"
-            />
-          </el-select>
-        </div>
-        <template v-if="version">
-          <el-tag :type="configStatusTag(version.status)" size="small">
-            {{ configStatusLabel(version.status) }}
-          </el-tag>
-          <el-tag
-            v-if="String(version.id) === String(farm?.activeConfigVersionId)"
-            type="success"
-            size="small"
-            effect="plain"
-          >
-            当前生效版本
-          </el-tag>
-        </template>
-        <el-button v-if="farmId" link type="primary" @click="goFarmDetail">查看农场详情</el-button>
       </div>
-
-      <el-alert
-        v-if="lockInfo"
-        :type="lockInfo.type"
-        :closable="false"
-        show-icon
-        :title="lockInfo.title"
-        class="lock-alert"
-      />
     </el-card>
 
     <template v-if="farmId">
-      <el-card v-if="!version && !loading" shadow="never" class="page-card">
-        <el-empty description="该农场暂无配置版本，可新建配置版本后在农场详情中新增区域" :image-size="86">
-          <el-button
-            v-if="canCreateVersion"
-            type="primary"
-            :loading="creatingVersion"
-            @click="createVersion"
+      <el-card v-if="loading && !configVersion" v-loading="true" shadow="never" class="page-card loading-card" />
+
+      <el-alert
+        v-if="loadError"
+        type="error"
+        :closable="false"
+        show-icon
+        title="加载农场配置失败"
+        :description="loadError"
+        class="load-alert"
+      />
+
+      <el-card
+        v-else-if="!configVersion && !loading"
+        shadow="never"
+        class="page-card"
+      >
+        <el-empty description="该农场暂无配置" :image-size="86">
+          <p class="empty-hint">每农场仅一份配置，创建后可维护区域、阈值与模拟侦测器。</p>
+          <el-tooltip
+            :disabled="!createConfigDisabledReason"
+            :content="createConfigDisabledReason"
+            placement="top"
           >
-            新建配置版本
-          </el-button>
+            <span>
+              <el-button
+                type="primary"
+                :loading="creatingConfig"
+                :disabled="Boolean(createConfigDisabledReason)"
+                @click="createConfig"
+              >
+                创建配置
+              </el-button>
+            </span>
+          </el-tooltip>
         </el-empty>
       </el-card>
 
-      <el-tabs v-else-if="version" v-model="activeTab" class="config-tabs">
+      <el-tabs v-else-if="configVersion" v-model="activeTab" class="config-tabs">
         <el-tab-pane label="阈值与侦测器" name="config">
           <div class="config-columns">
             <el-card shadow="never" class="inner-card">
@@ -132,7 +98,11 @@
                         :value="region.id"
                       />
                     </el-select>
-                    <el-tooltip :disabled="!addRegionDisabledReason" :content="addRegionDisabledReason" placement="top">
+                    <el-tooltip
+                      :disabled="!addRegionDisabledReason"
+                      :content="addRegionDisabledReason"
+                      placement="top"
+                    >
                       <span>
                         <el-button
                           v-if="canEditPermission"
@@ -151,7 +121,7 @@
 
               <el-empty
                 v-if="regions.length === 0"
-                description="该配置版本暂无区域，请先新增区域"
+                description="该配置暂无区域，请先新增区域"
                 :image-size="80"
               />
 
@@ -233,7 +203,11 @@
                   </el-table-column>
                   <el-table-column label="来源" width="86">
                     <template #default="{ row }">
-                      <el-tag :type="row.source === 'crop' ? 'success' : row.source === 'legacy' ? 'info' : 'warning'" size="small" effect="plain">
+                      <el-tag
+                        :type="row.source === 'crop' ? 'success' : row.source === 'legacy' ? 'info' : 'warning'"
+                        size="small"
+                        effect="plain"
+                      >
                         {{ metricSourceLabel(row.source) }}
                       </el-tag>
                     </template>
@@ -250,16 +224,35 @@
                 </el-table>
 
                 <div class="metric-actions">
-                  <el-tooltip :disabled="editable" :content="lockInfo?.title || '当前版本不可编辑'" placement="top">
+                  <el-tooltip
+                    :disabled="!editDisabledReason"
+                    :content="editDisabledReason || '当前不可编辑'"
+                    placement="top"
+                  >
                     <span>
-                      <el-button type="primary" size="small" :disabled="!editable" :loading="savingMetrics" @click="saveMetrics">
+                      <el-button
+                        type="primary"
+                        size="small"
+                        :disabled="!editable"
+                        :loading="savingMetrics"
+                        @click="saveMetrics"
+                      >
                         保存阈值
                       </el-button>
                     </span>
                   </el-tooltip>
-                  <el-tooltip :disabled="editable" :content="lockInfo?.title || '当前版本不可编辑'" placement="top">
+                  <el-tooltip
+                    :disabled="!editDisabledReason"
+                    :content="editDisabledReason || '当前不可编辑'"
+                    placement="top"
+                  >
                     <span>
-                      <el-button size="small" :disabled="!editable" :loading="resettingMetrics" @click="resetMetrics">
+                      <el-button
+                        size="small"
+                        :disabled="!editable"
+                        :loading="resettingMetrics"
+                        @click="resetMetrics"
+                      >
                         重置为作物默认
                       </el-button>
                     </span>
@@ -274,11 +267,11 @@
 
                 <div class="divider-title">
                   <div>
-                    <strong>模拟侦测器</strong>
-                    <small>模拟侦测器是配置快照中的逻辑对象，不代表真实设备，也不阻断模拟引擎。</small>
+                    <strong>区域模拟侦测器</strong>
+                    <small>{{ regionDetectorHint }}</small>
                   </div>
                   <el-button
-                    v-if="editable"
+                    v-if="canAddRegionDetector"
                     size="small"
                     type="primary"
                     plain
@@ -288,11 +281,19 @@
                     新增模拟侦测器
                   </el-button>
                 </div>
+                <el-alert
+                  v-if="isOpenFieldRegion"
+                  type="info"
+                  :closable="false"
+                  show-icon
+                  title="露天种植无需区域模拟侦测器，直接使用外部气候侦测器"
+                  class="method-alert"
+                />
                 <el-table
                   :data="currentRegion.detectors || []"
                   size="small"
                   border
-                  empty-text="暂无模拟侦测器"
+                  :empty-text="regionDetectorEmptyText"
                 >
                   <el-table-column label="编码" min-width="110">
                     <template #default="{ row }">{{ row.detectorCode || row.code || '-' }}</template>
@@ -300,8 +301,8 @@
                   <el-table-column label="名称" min-width="130">
                     <template #default="{ row }">{{ row.name || '-' }}</template>
                   </el-table-column>
-                  <el-table-column label="监测指标" width="96">
-                    <template #default="{ row }">{{ envMetricLabel(row.metricKey || row.metric) }}</template>
+                  <el-table-column label="监测指标" width="110">
+                    <template #default="{ row }">{{ row.metricLabel || '全部监测指标' }}</template>
                   </el-table-column>
                   <el-table-column label="状态" width="78">
                     <template #default="{ row }">
@@ -323,17 +324,84 @@
               </template>
             </el-card>
 
-            <el-card shadow="never" class="inner-card">
-              <template #header>
-                <div class="section-head">
-                  <div>
-                    <strong>外部环境（地理气候）</strong>
-                    <small>取农场关联气候场景；四季指标与六类灾害概率由时间推进读取。</small>
+            <div class="config-side">
+              <el-card shadow="never" class="inner-card">
+                <template #header>
+                  <div class="section-head">
+                    <div>
+                      <strong>外部环境（地理气候）</strong>
+                      <small>取农场关联气候场景；四季指标与六类灾害概率由时间推进读取。</small>
+                    </div>
                   </div>
-                </div>
-              </template>
-              <ExternalEnvironmentPanel :climate="climateDetail" :loading="climateLoading" />
-            </el-card>
+                </template>
+                <ExternalEnvironmentPanel :climate="climateDetail" :loading="climateLoading" />
+              </el-card>
+
+              <el-card shadow="never" class="inner-card">
+                <template #header>
+                  <div class="section-head">
+                    <div>
+                      <strong>外部气候侦测器</strong>
+                      <small>
+                        同一农场仅一个，用于监测所选城市的四季气候；露天种植直接使用本侦测器。
+                      </small>
+                    </div>
+                    <div v-if="externalDetectors.length > 0" class="section-actions">
+                      <span class="action-hint">已配置（最多 1 个）</span>
+                    </div>
+                  </div>
+                </template>
+
+                <template v-if="externalDetectors.length > 0">
+                  <div
+                    v-for="detector in externalDetectors"
+                    :key="detector.id || detector.detectorCode"
+                    class="external-detector"
+                  >
+                    <div class="external-detector-grid">
+                      <div>
+                        <span>编码</span>
+                        <strong>{{ detector.detectorCode || detector.code || '-' }}</strong>
+                      </div>
+                      <div>
+                        <span>名称</span>
+                        <strong>{{ detector.name || '-' }}</strong>
+                      </div>
+                      <div>
+                        <span>状态</span>
+                        <strong>
+                          <el-tag :type="detector.status === 'disabled' ? 'info' : 'success'" size="small">
+                            {{ detector.status === 'disabled' ? '停用' : '启用' }}
+                          </el-tag>
+                        </strong>
+                      </div>
+                      <div>
+                        <span>监测指标</span>
+                        <strong>{{ detector.metricLabel || '全部监测指标' }}</strong>
+                      </div>
+                    </div>
+                    <p class="detector-remark">备注：{{ detector.remark || '-' }}</p>
+                    <div v-if="editable" class="detector-actions">
+                      <el-button link type="primary" @click="openDetectorDialog(detector, 'external')">
+                        编辑
+                      </el-button>
+                      <el-button link type="danger" @click="deleteDetector(detector)">删除</el-button>
+                    </div>
+                  </div>
+                </template>
+                <el-empty v-else description="尚未配置外部气候侦测器" :image-size="64">
+                  <p class="empty-hint">{{ externalDetectorHint }}</p>
+                  <el-button
+                    v-if="editable"
+                    size="small"
+                    type="primary"
+                    @click="openDetectorDialog(null, 'external')"
+                  >
+                    新增外部气候侦测器
+                  </el-button>
+                </el-empty>
+              </el-card>
+            </div>
           </div>
         </el-tab-pane>
 
@@ -364,27 +432,25 @@
 
     <el-dialog
       v-model="detectorVisible"
-      :title="detectorForm.id ? '编辑模拟侦测器' : '新增模拟侦测器'"
+      :title="detectorDialogTitle"
       width="560px"
       destroy-on-close
     >
       <el-form ref="detectorFormRef" :model="detectorForm" :rules="detectorRules" label-position="top">
         <div class="form-grid">
           <el-form-item label="侦测器编码" prop="detectorCode">
-            <el-input v-model="detectorForm.detectorCode" maxlength="50" placeholder="如 DET-TEMP-01" />
+            <el-input
+              v-model="detectorForm.detectorCode"
+              maxlength="50"
+              placeholder="选填，留空由系统自动生成"
+            />
           </el-form-item>
           <el-form-item label="侦测器名称" prop="name">
-            <el-input v-model="detectorForm.name" maxlength="100" placeholder="请输入名称" />
-          </el-form-item>
-          <el-form-item label="监测指标" prop="metricKey">
-            <el-select v-model="detectorForm.metricKey" style="width: 100%">
-              <el-option
-                v-for="metric in numericMetrics"
-                :key="metric.key"
-                :label="`${metric.label}${metric.unit ? '（' + metric.unit + '）' : ''}`"
-                :value="metric.key"
-              />
-            </el-select>
+            <el-input
+              v-model="detectorForm.name"
+              maxlength="100"
+              placeholder="选填，留空由系统自动生成"
+            />
           </el-form-item>
           <el-form-item label="状态" prop="status">
             <el-select v-model="detectorForm.status" style="width: 100%">
@@ -394,9 +460,17 @@
           </el-form-item>
         </div>
         <el-form-item label="备注" prop="remark">
-          <el-input v-model="detectorForm.remark" type="textarea" :rows="2" maxlength="255" show-word-limit />
+          <el-input
+            v-model="detectorForm.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="255"
+            show-word-limit
+          />
         </el-form-item>
-        <p class="form-tip">模拟侦测器仅用于配置与报告元数据，比真实设备状态更弱：当前版本不以其状态阻断引擎。</p>
+        <p class="form-tip">
+          保存后自动包含全部监测指标；编码、名称选填，新增时留空由系统自动生成。
+        </p>
       </el-form>
       <template #footer>
         <el-button @click="detectorVisible = false">取消</el-button>
@@ -414,6 +488,7 @@ import { Plus } from '@element-plus/icons-vue'
 import * as climateLocationsApi from '@/api/climateLocations'
 import * as farmConfigVersionsApi from '@/api/farmConfigVersions'
 import * as farmsApi from '@/api/farms'
+import { getSimulationReadiness } from '@/api/simulationPlan'
 import EnvironmentObservationsPage from '@/views/shared/EnvironmentObservationsPage.vue'
 import ExternalEnvironmentPanel from '@/components/farm/ExternalEnvironmentPanel.vue'
 import RegionDialog from '@/components/farm/RegionDialog.vue'
@@ -424,9 +499,6 @@ import {
   CARRIER_FACILITY_OPTIONS,
   CONDITION_KEYS,
   approvalStatusLabel,
-  configStatusLabel,
-  configStatusTag,
-  envMetricLabel,
   labelOf,
   plantingMethodLabel,
 } from '@/utils/v2'
@@ -441,12 +513,12 @@ const menuPermission = computed(() =>
 )
 
 const loading = ref(false)
+const loadError = ref('')
 const farmOptions = ref([])
 const farmId = ref(null)
-const versions = ref([])
-const versionId = ref(null)
-const version = ref(null)
+const configVersion = ref(null)
 const regions = ref([])
+const externalDetectors = ref([])
 const currentRegionId = ref(null)
 const activeTab = ref('config')
 const climateDetail = ref(null)
@@ -457,8 +529,7 @@ const metricRows = ref([])
 const metricSnapshot = ref('')
 const savingMetrics = ref(false)
 const resettingMetrics = ref(false)
-const creatingVersion = ref(false)
-const submittingVersion = ref(false)
+const creatingConfig = ref(false)
 
 const regionDialogVisible = ref(false)
 
@@ -467,36 +538,29 @@ const detectorFormRef = ref()
 const savingDetector = ref(false)
 const detectorForm = reactive({
   id: null,
+  scope: 'region',
   detectorCode: '',
   name: '',
-  metricKey: 'temperature',
+  initialCode: '',
+  initialName: '',
   status: 'active',
   remark: '',
 })
 
-const numericMetrics = CONDITION_KEYS.filter((item) => item.numeric)
-
 const detectorRules = {
-  detectorCode: [
-    { required: true, whitespace: true, message: '请输入侦测器编码', trigger: 'blur' },
-    { max: 50, message: '编码不能超过 50 个字符', trigger: 'blur' },
-  ],
-  name: [
-    { required: true, whitespace: true, message: '请输入侦测器名称', trigger: 'blur' },
-    { max: 100, message: '名称不能超过 100 个字符', trigger: 'blur' },
-  ],
-  metricKey: [{ required: true, message: '请选择监测指标', trigger: 'change' }],
+  detectorCode: [{ max: 50, message: '编码不能超过 50 个字符', trigger: 'blur' }],
+  name: [{ max: 100, message: '名称不能超过 100 个字符', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
 }
 
-const farm = computed(() => farmOptions.value.find((item) => String(item.id) === String(farmId.value)) || null)
-const sortedVersions = computed(() =>
-  [...versions.value].sort((a, b) => Number(b.versionNo || 0) - Number(a.versionNo || 0)),
+const farm = computed(
+  () => farmOptions.value.find((item) => String(item.id) === String(farmId.value)) || null,
 )
-const hasPendingVersion = computed(() => versions.value.some((item) => item.status === 'pending'))
 const currentRegion = computed(
   () => regions.value.find((region) => String(region.id) === String(currentRegionId.value)) || null,
 )
+const isOpenFieldRegion = computed(() => currentRegion.value?.plantingMethod === 'open_field')
+const regionDetectors = computed(() => currentRegion.value?.detectors || [])
 
 const canEditPermission = computed(
   () =>
@@ -504,43 +568,72 @@ const canEditPermission = computed(
     authStore.can('region:manage') ||
     authStore.canAny([menuPermission.value]),
 )
-const canCreateVersion = computed(() => {
-  if (!farmId.value || !canEditPermission.value) return false
-  if (versions.value.length === 0) return true
-  return !versions.value.some((item) => ['draft', 'pending'].includes(item.status))
+
+const editable = computed(
+  () =>
+    Boolean(configVersion.value) &&
+    canEditPermission.value &&
+    farm.value?.approvalStatus === 'approved' &&
+    farm.value?.status === 'active',
+)
+
+const editDisabledReason = computed(() => {
+  if (!configVersion.value) return '尚未创建配置'
+  if (!canEditPermission.value) return '当前账号缺少配置编辑权限'
+  if (!farm.value) return '农场信息未加载'
+  if (farm.value.approvalStatus !== 'approved') return '农场审批通过后才能编辑配置'
+  if (farm.value.status !== 'active') return '农场已停用，不可编辑配置'
+  return ''
 })
 
-const editable = computed(() => {
-  if (!version.value || !canEditPermission.value) return false
-  const status = version.value.status
-  if (status === 'draft') return true
-  if (!isAdmin.value) return false
-  if (hasPendingVersion.value) return false
-  const latest = sortedVersions.value[0]
-  return Boolean(latest && String(latest.id) === String(version.value.id) && ['approved', 'rejected'].includes(status))
+const createConfigDisabledReason = computed(() => {
+  if (!canEditPermission.value) return '当前账号缺少配置编辑权限'
+  if (!farm.value) return '农场信息未加载'
+  if (farm.value.approvalStatus !== 'approved') return '农场审批通过后才能创建配置'
+  if (farm.value.status !== 'active') return '农场已停用，不可创建配置'
+  return ''
 })
 
-const lockInfo = computed(() => {
-  if (!version.value) return null
-  const status = version.value.status
-  if (status === 'pending') {
-    return { type: 'warning', title: '该配置版本正在审批中，配置已锁定，不可修改且不可开始模拟。' }
+const addRegionDisabledReason = computed(() => {
+  if (!canEditPermission.value) return '当前账号缺少配置编辑权限'
+  if (!configVersion.value) return '请先创建配置'
+  if (!farm.value) return '农场信息未加载'
+  if (farm.value.approvalStatus !== 'approved') return '农场审批通过后才能新增区域'
+  if (farm.value.status !== 'active') return '农场已停用，不可新增区域'
+  if (Number(availableArea.remainingArea || 0) <= 0) return '剩余面积为 0 亩，不可继续新增区域'
+  return ''
+})
+
+const canAddRegionDetector = computed(
+  () => editable.value && !isOpenFieldRegion.value && regionDetectors.value.length === 0,
+)
+
+const regionDetectorHint = computed(() => {
+  const region = currentRegion.value
+  if (!region) return ''
+  if (isOpenFieldRegion.value) {
+    return '露天种植直接套用外部气候侦测器，无需配置区域模拟侦测器。'
   }
-  if (status === 'rejected') {
-    return {
-      type: 'error',
-      title: '该配置版本已被驳回，不可修改且不可开始模拟；请调整配置并生成新的版本后重新提交。',
-    }
+  if (regionDetectors.value.length > 0) {
+    return '该区域已配置模拟侦测器（每个区域最多 1 个）；保存后自动包含全部监测指标。'
   }
-  if (!editable.value) {
-    return {
-      type: 'info',
-      title: isAdmin.value
-        ? '历史配置版本不可修改；如需调整请基于当前生效版本创建新配置版本。'
-        : '已生效配置版本及历史版本不可直接修改；如需调整区域、阈值或侦测器，请新建配置版本。',
-    }
-  }
-  return null
+  return '每个非露天区域最多 1 个模拟侦测器；保存后自动包含全部监测指标。'
+})
+
+const regionDetectorEmptyText = computed(() =>
+  isOpenFieldRegion.value
+    ? '露天种植直接使用外部气候侦测器，无需区域模拟侦测器'
+    : '暂无区域模拟侦测器',
+)
+
+const detectorDialogTitle = computed(() => {
+  if (detectorForm.id) return '编辑模拟侦测器'
+  return detectorForm.scope === 'external' ? '新增外部气候侦测器' : '新增区域模拟侦测器'
+})
+
+const externalDetectorHint = computed(() => {
+  if (!editable.value) return editDisabledReason.value || '当前不可配置外部气候侦测器'
+  return '保存后自动包含全部监测指标；同一农场仅一个外部气候侦测器。'
 })
 
 const metricsDirty = computed(() => {
@@ -549,17 +642,6 @@ const metricsDirty = computed(() => {
   } catch {
     return false
   }
-})
-
-const addRegionDisabledReason = computed(() => {
-  if (!canEditPermission.value) return '当前账号缺少配置编辑权限'
-  if (farm.value?.approvalStatus !== 'approved') return '农场审批通过后才能新增区域'
-  if (farm.value?.status !== 'active') return '农场已停用，不可新增区域'
-  if (version.value && ['pending', 'rejected'].includes(version.value.status)) {
-    return '最新配置版本待审批或已驳回，配置已锁定'
-  }
-  if (Number(availableArea.remainingArea || 0) <= 0) return '剩余面积为 0 亩，不可继续新增区域'
-  return ''
 })
 
 const methodHint = computed(() => {
@@ -590,16 +672,25 @@ function numOrNull(value) {
   return Number.isFinite(num) ? num : null
 }
 
-function normalizeVersion(data) {
-  const versionData = data?.version || data?.configVersion || data || {}
+function normalizeConfig(data) {
+  const config = data?.version || data?.configVersion || data || {}
   const regionList = listOf(
-    data?.regions || data?.configRegions || versionData.regions || versionData.configRegions,
+    data?.regions || data?.configRegions || config.regions || config.configRegions,
   )
-  const flatMetrics = listOf(data?.metrics || versionData.metrics || versionData.configMetrics)
-  const flatDetectors = listOf(data?.detectors || versionData.detectors || versionData.configDetectors)
+  const flatMetrics = listOf(data?.metrics || config.metrics || config.configMetrics)
+  const flatDetectors = listOf(data?.detectors || config.detectors || config.configDetectors)
   const mappedRegions = regionList.map((region) => {
     const nestedMetrics = listOf(region.metrics || region.configMetrics)
     const nestedDetectors = listOf(region.detectors || region.configDetectors)
+    const regionDetectors = (
+      nestedDetectors.length > 0
+        ? nestedDetectors
+        : flatDetectors.filter(
+            (item) =>
+              String(pick(item, ['configRegionId', 'regionId', 'farmConfigRegionId'])) ===
+              String(region.id),
+          )
+    ).filter((item) => item?.detectorScope !== 'external')
     return {
       ...region,
       metrics:
@@ -610,17 +701,21 @@ function normalizeVersion(data) {
                 String(pick(item, ['configRegionId', 'regionId', 'farmConfigRegionId'])) ===
                 String(region.id),
             ),
-      detectors:
-        nestedDetectors.length > 0
-          ? nestedDetectors
-          : flatDetectors.filter(
-              (item) =>
-                String(pick(item, ['configRegionId', 'regionId', 'farmConfigRegionId'])) ===
-                String(region.id),
-            ),
+      detectors: regionDetectors,
     }
   })
-  return { version: versionData, regions: mappedRegions }
+
+  let external = listOf(data?.externalDetectors || config.externalDetectors).filter(Boolean)
+  if (external.length === 0) {
+    const single = data?.externalDetector || config.externalDetector
+    if (single) external = [single]
+  }
+  if (external.length === 0) {
+    external = flatDetectors.filter(
+      (item) => item?.detectorScope === 'external' && item?.configRegionId == null,
+    )
+  }
+  return { version: config, regions: mappedRegions, externalDetectors: external }
 }
 
 function rebuildMetricRows() {
@@ -647,7 +742,7 @@ function rebuildMetricRows() {
 }
 
 async function loadClimate() {
-  const climateId = version.value?.climateLocationId ?? farm.value?.climateLocationId
+  const climateId = configVersion.value?.climateLocationId ?? farm.value?.climateLocationId
   if (!climateId) {
     climateDetail.value = null
     return
@@ -663,58 +758,80 @@ async function loadClimate() {
   }
 }
 
-async function loadVersionDetail() {
-  if (!versionId.value) return
-  try {
-    const data = await farmConfigVersionsApi.getFarmConfigVersion(versionId.value)
-    const normalized = normalizeVersion(data)
-    version.value = { ...normalized.version, id: versionId.value }
-    regions.value = normalized.regions
-    if (!regions.value.some((region) => String(region.id) === String(currentRegionId.value))) {
-      currentRegionId.value = regions.value[0]?.id ?? null
-    }
-    rebuildMetricRows()
-    await loadClimate()
-  } catch (error) {
-    ElMessage.error(error.message || '加载配置版本详情失败')
-  }
+function clearConfig() {
+  configVersion.value = null
+  regions.value = []
+  externalDetectors.value = []
+  currentRegionId.value = null
+  metricRows.value = []
+  metricSnapshot.value = ''
+  climateDetail.value = null
 }
 
-async function loadVersions({ preferredId = null, latestFirst = false } = {}) {
-  versions.value = []
-  if (!farmId.value) return
+function extractConfigId(data) {
+  if (!data) return null
+  return (
+    data.id ??
+    data.configVersionId ??
+    data.version?.id ??
+    data.configVersion?.id ??
+    data.farmConfigVersionId ??
+    null
+  )
+}
+
+async function resolveUniqueConfigId() {
+  // readiness 返回农场唯一配置 ID，作为首选来源。
+  try {
+    const readiness = await getSimulationReadiness(farmId.value)
+    if (readiness?.configVersionId) return readiness.configVersionId
+  } catch {
+    // readiness 不可用时回退到配置列表。
+  }
   try {
     const data = await farmConfigVersionsApi.listFarmConfigVersions({
       farmId: farmId.value,
       page: 1,
-      pageSize: 50,
+      pageSize: 2,
     })
-    versions.value = listOf(data)
-  } catch (error) {
-    ElMessage.error(error.message || '加载配置版本列表失败')
+    const list = listOf(data)
+    if (list.length > 0) return list[0].id
+  } catch {
+    // 列表接口也不可用时，再由农场上的唯一配置标识兜底。
   }
-  const sorted = [...versions.value].sort((a, b) => Number(b.versionNo || 0) - Number(a.versionNo || 0))
-  const candidates = (latestFirst ? [preferredId] : [preferredId, route.query.versionId, versionId.value])
-    .filter((id) => id !== null && id !== undefined && id !== '')
-    .map((id) => Number(id))
-  let targetId = null
-  for (const candidate of candidates) {
-    if (sorted.some((item) => Number(item.id) === candidate)) {
-      targetId = candidate
-      break
-    }
-  }
-  if (!targetId) targetId = sorted[0]?.id ?? null
-  versionId.value = targetId
-  if (!targetId) {
-    version.value = null
-    regions.value = []
-    currentRegionId.value = null
-    metricRows.value = []
-    climateDetail.value = null
+  return farm.value?.activeConfigVersionId ?? farm.value?.configVersionId ?? null
+}
+
+async function loadConfig() {
+  loadError.value = ''
+  if (!farmId.value) {
+    clearConfig()
     return
   }
-  await loadVersionDetail()
+  const previousRegionId = currentRegionId.value
+  try {
+    const configId = await resolveUniqueConfigId()
+    if (!configId) {
+      clearConfig()
+      return
+    }
+    const data = await farmConfigVersionsApi.getFarmConfigVersion(configId)
+    const normalized = normalizeConfig(data)
+    configVersion.value = { ...normalized.version, id: normalized.version.id ?? configId }
+    regions.value = normalized.regions
+    externalDetectors.value = normalized.externalDetectors
+    currentRegionId.value = regions.value.some(
+      (region) => String(region.id) === String(previousRegionId),
+    )
+      ? previousRegionId
+      : regions.value[0]?.id ?? null
+    rebuildMetricRows()
+    await loadClimate()
+  } catch (error) {
+    clearConfig()
+    loadError.value = error.message || '加载农场配置失败'
+    ElMessage.error(loadError.value)
+  }
 }
 
 async function loadAvailableArea() {
@@ -735,76 +852,65 @@ async function refreshAll() {
   try {
     const [farms] = await Promise.all([
       loadFarmOptions().catch(() => null),
-      loadVersions(),
       loadAvailableArea(),
+      loadConfig(),
     ])
-    // 刷新农场列表以同步当前生效配置版本、审批状态与最新版本状态。
-    if (Array.isArray(farms)) farmOptions.value = farms
+    if (Array.isArray(farms)) {
+      farmOptions.value = farms
+      await loadClimate()
+    }
   } finally {
     loading.value = false
   }
 }
 
-async function handleFarmChange() {
-  versionId.value = null
-  currentRegionId.value = null
-  version.value = null
-  regions.value = []
-  await refreshAll()
+async function reloadConfig() {
+  await Promise.all([loadConfig(), loadAvailableArea()])
 }
 
-async function handleVersionSelect(value) {
-  versionId.value = value
-  await loadVersionDetail()
+async function handleFarmChange() {
+  clearConfig()
+  activeTab.value = 'config'
+  await refreshAll()
 }
 
 async function handleRegionChange() {
   rebuildMetricRows()
 }
 
-async function createVersion() {
+async function createConfig() {
   if (!farmId.value) return
-  creatingVersion.value = true
+  if (createConfigDisabledReason.value) {
+    ElMessage.warning(createConfigDisabledReason.value)
+    return
+  }
+  creatingConfig.value = true
   try {
     const data = await farmConfigVersionsApi.createFarmConfigVersion({
       farmId: farmId.value,
-      climateLocationId: version.value?.climateLocationId ?? farm.value?.climateLocationId ?? null,
+      climateLocationId: configVersion.value?.climateLocationId ?? farm.value?.climateLocationId ?? null,
     })
-    const newId = data?.id || data?.version?.id
-    ElMessage.success('配置版本已创建，可继续配置阈值与侦测器')
-    await loadVersions({ preferredId: newId })
-    await loadAvailableArea()
+    ElMessage.success('配置已创建，可继续维护区域、阈值与模拟侦测器')
+    const createdId = extractConfigId(data)
+    await refreshAll()
+    if (!configVersion.value && createdId) {
+      try {
+        const detail = await farmConfigVersionsApi.getFarmConfigVersion(createdId)
+        const normalized = normalizeConfig(detail)
+        configVersion.value = { ...normalized.version, id: normalized.version.id ?? createdId }
+        regions.value = normalized.regions
+        externalDetectors.value = normalized.externalDetectors
+        currentRegionId.value = regions.value[0]?.id ?? null
+        rebuildMetricRows()
+        await loadClimate()
+      } catch {
+        // refreshAll 已呈现错误或空状态，此处不再重复提示。
+      }
+    }
   } catch (error) {
-    ElMessage.error(error.message || '创建配置版本失败')
+    ElMessage.error(error.message || '创建配置失败')
   } finally {
-    creatingVersion.value = false
-  }
-}
-
-async function submitVersion() {
-  if (!version.value?.id) return
-  try {
-    await ElMessageBox.confirm(
-      `确定提交配置版本 v${version.value.versionNo ?? ''} 审批吗？提交后配置锁定，通过前不可修改或开始模拟。`,
-      '提交配置版本',
-      { type: 'warning', confirmButtonText: '提交审批', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
-  submittingVersion.value = true
-  try {
-    const data = await farmConfigVersionsApi.submitFarmConfigVersion(version.value.id)
-    const status = data?.status || data?.version?.status
-    ElMessage.success(
-      status === 'approved' ? '配置版本已直接通过并生效' : '配置版本已提交审批',
-    )
-    await loadVersions({ preferredId: version.value.id })
-    await loadAvailableArea()
-  } catch (error) {
-    ElMessage.error(error.message || '提交失败，请稍后重试')
-  } finally {
-    submittingVersion.value = false
+    creatingConfig.value = false
   }
 }
 
@@ -829,17 +935,14 @@ function buildMetricsPayload() {
       rawValue: isNumeric ? null : String(row.rawValue || ''),
       unit: row.unit || '',
       // 后端只接受 crop/manual；历史迁移行或手工修改后统一按 manual 保存。
-      source:
-        row.source === 'crop' && !changed
-          ? 'crop'
-          : 'manual',
+      source: row.source === 'crop' && !changed ? 'crop' : 'manual',
       alertEnabled: isNumeric ? Boolean(row.alertEnabled) : false,
     }
   })
 }
 
 async function saveMetrics() {
-  if (!currentRegion.value || !version.value?.id) return
+  if (!currentRegion.value || !configVersion.value?.id) return
   let metrics
   try {
     metrics = buildMetricsPayload()
@@ -849,16 +952,12 @@ async function saveMetrics() {
   }
   savingMetrics.value = true
   try {
-    const data = await farmConfigVersionsApi.saveFarmConfigMetrics(version.value.id, {
+    await farmConfigVersionsApi.saveFarmConfigMetrics(configVersion.value.id, {
       configRegionId: currentRegion.value.id,
       metrics,
     })
-    ElMessage.success(
-      data?.versionCreated || (data?.id && String(data.id) !== String(version.value.id))
-        ? '阈值已保存，系统已生成新的配置版本'
-        : '阈值已保存',
-    )
-    await reloadAfterVersionMutation(data?.id ?? data?.version?.id)
+    ElMessage.success('阈值已保存')
+    await reloadConfig()
   } catch (error) {
     ElMessage.error(error.message || '保存阈值失败')
   } finally {
@@ -867,7 +966,7 @@ async function saveMetrics() {
 }
 
 async function resetMetrics() {
-  if (!currentRegion.value || !version.value?.id) return
+  if (!currentRegion.value || !configVersion.value?.id) return
   try {
     await ElMessageBox.confirm(
       '确定将该区域阈值重置为作物档案默认值吗？手工调整的阈值将被覆盖。',
@@ -879,11 +978,11 @@ async function resetMetrics() {
   }
   resettingMetrics.value = true
   try {
-    const data = await farmConfigVersionsApi.resetFarmConfigMetrics(version.value.id, {
+    await farmConfigVersionsApi.resetFarmConfigMetrics(configVersion.value.id, {
       configRegionId: currentRegion.value.id,
     })
     ElMessage.success('阈值已重置为作物默认')
-    await reloadAfterVersionMutation(data?.id ?? data?.version?.id)
+    await reloadConfig()
   } catch (error) {
     ElMessage.error(error.message || '重置阈值失败')
   } finally {
@@ -900,23 +999,18 @@ function openRegionDialog() {
 }
 
 async function handleRegionSaved() {
-  // 新增/编辑区域会生成新的草稿配置版本，保存后自动切到最新版本。
-  loading.value = true
-  try {
-    versionId.value = null
-    await loadVersions({ latestFirst: true })
-    await loadAvailableArea()
-  } finally {
-    loading.value = false
-  }
+  await reloadConfig()
 }
 
-function openDetectorDialog(row) {
+function openDetectorDialog(row = null, scope = 'region') {
+  const resolvedScope = row?.detectorScope || scope || 'region'
   Object.assign(detectorForm, {
     id: row?.id ?? null,
+    scope: resolvedScope === 'external' ? 'external' : 'region',
     detectorCode: row?.detectorCode || row?.code || '',
     name: row?.name || '',
-    metricKey: row?.metricKey || row?.metric || 'temperature',
+    initialCode: row?.detectorCode || row?.code || '',
+    initialName: row?.name || '',
     status: row?.status || 'active',
     remark: row?.remark || '',
   })
@@ -929,33 +1023,41 @@ async function saveDetector() {
     .validate()
     .then(() => true)
     .catch(() => false)
-  if (!valid || !version.value?.id || !currentRegion.value) return
+  if (!valid || !configVersion.value?.id) return
+  const isExternal = detectorForm.scope === 'external'
+  if (!isExternal && !currentRegion.value) return
   savingDetector.value = true
   try {
-    const basePayload = {
-      detectorCode: detectorForm.detectorCode.trim(),
-      name: detectorForm.name.trim(),
-      metricKey: detectorForm.metricKey,
+    const code = detectorForm.detectorCode.trim()
+    const name = detectorForm.name.trim()
+    const payload = {
       status: detectorForm.status,
       remark: detectorForm.remark.trim(),
     }
-    let data
     if (detectorForm.id) {
-      data = await farmConfigVersionsApi.updateFarmConfigDetector(
-        version.value.id,
+      const finalCode = code || detectorForm.initialCode
+      const finalName = name || detectorForm.initialName
+      if (finalCode) payload.detectorCode = finalCode
+      if (finalName) payload.name = finalName
+      await farmConfigVersionsApi.updateFarmConfigDetector(
+        configVersion.value.id,
         detectorForm.id,
-        basePayload,
+        payload,
       )
-      ElMessage.success('模拟侦测器已更新')
+      ElMessage.success(isExternal ? '外部气候侦测器已更新' : '区域模拟侦测器已更新')
     } else {
-      data = await farmConfigVersionsApi.addFarmConfigDetector(version.value.id, {
-        configRegionId: currentRegion.value.id,
-        ...basePayload,
-      })
-      ElMessage.success('模拟侦测器已新增')
+      if (code) payload.detectorCode = code
+      if (name) payload.name = name
+      if (isExternal) {
+        payload.scope = 'external'
+      } else {
+        payload.configRegionId = currentRegion.value.id
+      }
+      await farmConfigVersionsApi.addFarmConfigDetector(configVersion.value.id, payload)
+      ElMessage.success(isExternal ? '外部气候侦测器已新增' : '区域模拟侦测器已新增')
     }
     detectorVisible.value = false
-    await reloadAfterVersionMutation(data?.configVersionId)
+    await reloadConfig()
   } catch (error) {
     ElMessage.error(error.message || '保存模拟侦测器失败')
   } finally {
@@ -964,7 +1066,7 @@ async function saveDetector() {
 }
 
 async function deleteDetector(row) {
-  if (!version.value?.id) return
+  if (!configVersion.value?.id || !row?.id) return
   try {
     await ElMessageBox.confirm(
       `确定删除模拟侦测器“${row.name || row.detectorCode}”吗？`,
@@ -975,9 +1077,9 @@ async function deleteDetector(row) {
     return
   }
   try {
-    const data = await farmConfigVersionsApi.deleteFarmConfigDetector(version.value.id, row.id)
+    await farmConfigVersionsApi.deleteFarmConfigDetector(configVersion.value.id, row.id)
     ElMessage.success('模拟侦测器已删除')
-    await reloadAfterVersionMutation(data?.configVersionId)
+    await reloadConfig()
   } catch (error) {
     ElMessage.error(error.message || '删除模拟侦测器失败')
   }
@@ -985,13 +1087,6 @@ async function deleteDetector(row) {
 
 function goFarmDetail() {
   router.push(`/${portal.value}/farms/${farmId.value}`)
-}
-
-async function reloadAfterVersionMutation(returnedVersionId) {
-  if (returnedVersionId && String(returnedVersionId) !== String(versionId.value)) {
-    versionId.value = Number(returnedVersionId)
-  }
-  await refreshAll()
 }
 
 onMounted(async () => {
@@ -1022,6 +1117,22 @@ onMounted(async () => {
   border-radius: 14px;
 }
 
+.loading-card {
+  min-height: 180px;
+}
+
+.load-alert {
+  border-radius: 10px;
+}
+
+.empty-hint {
+  margin: 0 0 10px;
+  color: #8a9c91;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
 .page-head {
   display: flex;
   align-items: flex-start;
@@ -1048,6 +1159,7 @@ onMounted(async () => {
 .head-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1067,15 +1179,17 @@ onMounted(async () => {
   font-size: 13px;
 }
 
-.lock-alert {
-  margin-top: 14px;
-}
-
 .config-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+.config-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
 }
 
 .inner-card {
@@ -1194,6 +1308,53 @@ onMounted(async () => {
   font-size: 12px;
 }
 
+.external-detector {
+  padding: 12px;
+  border: 1px solid #e8f0ea;
+  border-radius: 10px;
+  background: #f7faf7;
+}
+
+.external-detector + .external-detector {
+  margin-top: 10px;
+}
+
+.external-detector-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.external-detector-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.external-detector-grid span {
+  color: #8a9c91;
+  font-size: 12px;
+}
+
+.external-detector-grid strong {
+  color: #2b5a3e;
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.detector-remark {
+  margin: 10px 0 0;
+  color: #617769;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.detector-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1224,6 +1385,10 @@ onMounted(async () => {
 
   .region-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .external-detector-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

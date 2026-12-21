@@ -18,7 +18,7 @@
 
 const crypto = require('node:crypto')
 
-const ALGORITHM_VERSION = 'sim-2.0.0'
+const ALGORITHM_VERSION = 'sim-2.1.0'
 
 const SEASONS = Object.freeze(['spring', 'summer', 'autumn', 'winter'])
 const SEASON_SET = new Set(SEASONS)
@@ -50,6 +50,25 @@ const HAZARD_LABELS = Object.freeze({
   heavy_snow: '强降雪',
   sandstorm: '沙尘暴',
   haze: '雾霾',
+})
+const HAZARD_SUGGESTIONS = Object.freeze({
+  typhoon: '加固棚舍与设施，清理排水沟，暂停户外作业并做好作物支撑固定。',
+  drought: '及时灌溉补水，覆盖保墒，优先保障关键生育期用水。',
+  heavy_rain: '疏通排水沟渠，加固设施，及时抢排积水并检查作物倒伏。',
+  heavy_snow: '加固棚室并清除积雪，做好保温防冻与设施承重检查。',
+  sandstorm: '加固设施与覆盖物，减少露天作业，及时清理积沙并检查作物受损。',
+  haze: '减少通风与户外作业，加强设施补光，做好作物病害巡查。',
+})
+const METRIC_SUGGESTIONS = Object.freeze({
+  temperature: '根据温度阈值调整通风、保温或降温措施。',
+  humidity: '根据湿度阈值调整通风、除湿或加湿措施。',
+  light: '根据光照阈值补光或遮阴。',
+  oxygen: '检查通风与气体交换条件。',
+  co2: '根据二氧化碳阈值调整通风或补气。',
+  pressure: '检查设施密闭与气压调节情况。',
+  ph: '检查水土酸碱度并按建议调整。',
+  wind_speed: '检查通风、防护与作物支撑措施。',
+  rainfall: '关注排水与防涝，必要时采取覆盖保护。',
 })
 const HAZARD_LEAD_DAYS = 5
 const HAZARD_SEVERITY_HIGH_MIN_PCT = 60
@@ -158,8 +177,10 @@ const CONTROLLED_NOISE_FACTOR = 1.1
 
 const DEFAULT_CONSECUTIVE_DAYS = 3
 const DEFAULT_YIELD_CONFIG = Object.freeze({
+  handledLossMinPct: 10,
+  handledLossMaxPct: 30,
   unhandledLossMinPct: 50,
-  unhandledLossMaxPct: 60,
+  unhandledLossMaxPct: 70,
   yieldFluctuationPct: 10,
 })
 const DEFAULT_AUTO_HANDLING_PROBABILITY_PCT = 50
@@ -1576,6 +1597,17 @@ function readYieldConfig(options) {
     if (raw === undefined) raw = firstDefined(options, fields)
     return parsePercentage(raw, fallback, label)
   }
+  const handledMinPct = readConfigNumber(
+    ['handledLossMinPct', 'handled_loss_min_pct', 'handledLossMin', 'handledMinPct'],
+    DEFAULT_YIELD_CONFIG.handledLossMinPct,
+    '已处理减产下限',
+  )
+  const handledMaxPct = readConfigNumber(
+    ['handledLossMaxPct', 'handled_loss_max_pct', 'handledLossMax', 'handledMaxPct'],
+    DEFAULT_YIELD_CONFIG.handledLossMaxPct,
+    '已处理减产上限',
+  )
+  if (handledMinPct > handledMaxPct) throw new RangeError('已处理减产下限不能大于上限')
   const minPct = readConfigNumber(
     ['unhandledLossMinPct', 'unhandled_loss_min_pct', 'unhandledLossMin', 'lossMinPct'],
     DEFAULT_YIELD_CONFIG.unhandledLossMinPct,
@@ -1592,7 +1624,7 @@ function readYieldConfig(options) {
     DEFAULT_YIELD_CONFIG.yieldFluctuationPct,
     '产量浮动百分比',
   )
-  return { minPct, maxPct, fluctuationPct }
+  return { handledMinPct, handledMaxPct, minPct, maxPct, fluctuationPct }
 }
 
 function warningRngKey(warning, batchId) {
@@ -1630,8 +1662,9 @@ function warningRngKey(warning, batchId) {
  * @param {object} [options.config]            未处理减产区间/浮动百分比配置
  * @returns {{ expectedYieldPerMu: number, area: number, expectedYield: number,
  *             adjustedYield: number, lossRate: number,
- *             mode: 'unhandled_loss'|'fluctuation',
- *             unhandledWarningCount: number, unhandledYieldWarningCount: number }}
+ *             mode: 'handled_loss'|'unhandled_loss'|'fluctuation',
+ *             unhandledWarningCount: number, handledYieldWarningCount: number,
+ *             unhandledYieldWarningCount: number }}
  */
 function computeBatchYield(options = {}) {
   const seed = normalizeSeed(options.seed)
@@ -1665,6 +1698,8 @@ function computeBatchYield(options = {}) {
   const config = readYieldConfig(options)
   const warnings = Array.isArray(options.warnings) ? options.warnings : []
   let unhandledWarningCount = 0
+  let handledYieldWarningCount = 0
+  let unhandledYieldWarningCount = 0
   const qualifying = []
   for (const warning of warnings) {
     if (!isObject(warning)) continue
@@ -1676,10 +1711,15 @@ function computeBatchYield(options = {}) {
     ) {
       continue
     }
-    if (String(warning.status) !== 'unhandled') continue
-    unhandledWarningCount += 1
-    if (parseBooleanFlag(firstDefined(warning, AFFECTS_YIELD_FIELDS))) {
+    const status = String(warning.status)
+    if (status === 'unhandled') unhandledWarningCount += 1
+    if (
+      (status === 'handled' || status === 'unhandled') &&
+      parseBooleanFlag(firstDefined(warning, AFFECTS_YIELD_FIELDS))
+    ) {
       qualifying.push(warning)
+      if (status === 'handled') handledYieldWarningCount += 1
+      else unhandledYieldWarningCount += 1
     }
   }
 
@@ -1702,7 +1742,10 @@ function computeBatchYield(options = {}) {
         firstDefined(warning, ['hazardType', 'hazard_type', 'hazard']) ?? '',
         firstDefined(warning, ['eventDate', 'event_date', 'warningDate', 'warning_date']) ?? '',
       )
-      const loss = config.minPct + draw * (config.maxPct - config.minPct)
+      const handled = String(warning.status) === 'handled'
+      const minPct = handled ? config.handledMinPct : config.minPct
+      const maxPct = handled ? config.handledMaxPct : config.maxPct
+      const loss = minPct + draw * (maxPct - minPct)
       if (loss > maxLoss) maxLoss = loss
     }
     const lossRate = round2(maxLoss)
@@ -1712,9 +1755,11 @@ function computeBatchYield(options = {}) {
       expectedYield,
       adjustedYield: round2(expectedYield * (1 - lossRate / 100)),
       lossRate,
-      mode: 'unhandled_loss',
+      mode: unhandledYieldWarningCount > 0 ? 'unhandled_loss' : 'handled_loss',
       unhandledWarningCount,
-      unhandledYieldWarningCount: qualifying.length,
+      handledYieldWarningCount,
+      unhandledYieldWarningCount,
+      yieldWarningCount: qualifying.length,
     }
   }
 
@@ -1734,7 +1779,9 @@ function computeBatchYield(options = {}) {
     lossRate: round2(-deltaPct),
     mode: 'fluctuation',
     unhandledWarningCount,
+    handledYieldWarningCount,
     unhandledYieldWarningCount: 0,
+    yieldWarningCount: 0,
   }
 }
 
@@ -1813,6 +1860,16 @@ function finalizePendingWarnings(warnings, options = {}) {
   })
 }
 
+function warningSuggestion({ warningType, hazardType, metric } = {}) {
+  if (warningType === 'natural_hazard') {
+    return HAZARD_SUGGESTIONS[hazardType] || '及时关注灾害预警，按照农场防灾预案采取防护措施。'
+  }
+  return (
+    METRIC_SUGGESTIONS[metric] ||
+    '检查环境调控与作物状态，按阈值要求采取相应措施。'
+  )
+}
+
 module.exports = {
   ALGORITHM_VERSION,
   SEASONS,
@@ -1820,6 +1877,8 @@ module.exports = {
   SEASON_MONTHS,
   HAZARD_TYPES,
   HAZARD_LABELS,
+  HAZARD_SUGGESTIONS,
+  METRIC_SUGGESTIONS,
   HAZARD_LEAD_DAYS,
   EXTERNAL_METHODS,
   CONTROLLED_METHODS,
@@ -1852,4 +1911,5 @@ module.exports = {
   calculateBatchYield: computeBatchYield,
   decideAutoWarningStatus,
   finalizePendingWarnings,
+  warningSuggestion,
 }

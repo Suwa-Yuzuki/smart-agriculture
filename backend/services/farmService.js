@@ -475,14 +475,20 @@ async function createFarm(payload = {}, user) {
         contact: contact || null,
         description,
         status: 'active',
-        approvalStatus: 'draft',
+        approvalStatus: actorIsAdmin ? 'approved' : 'draft',
         activeConfigVersionId: null,
         simulationCurrentDate: null,
         createdBy: actorId,
       },
       { transaction },
     )
-    // 设计 3.7 / 6.1：创建申请时不创建区域、批次或配置版本。
+    // 2.1：管理员新建农场直接生效并建立唯一配置；普通用户仍走农场申请。
+    if (actorIsAdmin) {
+      await farmConfigService.createInitialConfigVersion(farm, {
+        transaction,
+        createdBy: actorId,
+      })
+    }
     return farm.id
   })
   // 返回与详情一致的字段（regions/configVersions 为空数组），便于前端直接进入详情页。
@@ -623,19 +629,13 @@ async function updateFarm(farmIdInput, payload = {}, user) {
     }
 
     const approved = farm.approvalStatus === 'approved'
-    if (approved) {
-      // 设计 6.2：最新配置版本 pending 时，农场资料整体锁定。
-      await farmConfigService.assertNoPendingVersion(farm, { transaction })
-    }
 
     let version = null
-    let versionCreated = false
     if (approved && configAffecting) {
-      const draftResult = await farmConfigService.getOrCreateDraftVersion(farm, user, {
+      const uniqueResult = await farmConfigService.getOrCreateDraftVersion(farm, user, {
         transaction,
       })
-      version = draftResult.version
-      versionCreated = draftResult.created
+      version = uniqueResult.version
     }
 
     await farm.update(updates, { transaction })
@@ -643,13 +643,6 @@ async function updateFarm(farmIdInput, payload = {}, user) {
       const finalClimateId = targetClimateId ?? farm.climateLocationId ?? null
       if (Number(version.climateLocationId) !== Number(finalClimateId)) {
         await version.update({ climateLocationId: finalClimateId }, { transaction })
-      }
-      // 管理员直接修改且原先无 draft：按设计规则4自动生效；已有 draft 时保持草稿等待提交。
-      if (actorIsAdmin && versionCreated) {
-        await farmConfigService.finalizeAdminVersion(version, farm, user, {
-          transaction,
-          comment: '管理员修改农场资料，自动通过',
-        })
       }
     }
   })

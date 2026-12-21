@@ -184,7 +184,7 @@ function makeBatch(overrides) {
 // ---------------------------------------------------------------------------
 
 test('RNG：相同 seed/维度可复现，数组与展开参数等价', () => {
-  assert.equal(ALGORITHM_VERSION, 'sim-2.0.0')
+  assert.equal(ALGORITHM_VERSION, 'sim-2.1.0')
   const a = deriveUint32(SEED, 'environment', 1, 11, '2027-07-15', 'temperature')
   const b = deriveUint32(SEED, ['environment', 1, 11, '2027-07-15', 'temperature'])
   assert.equal(a, b)
@@ -880,14 +880,17 @@ test('产量：无预警按±10%浮动，结果可复现', () => {
   assert.equal(a.unhandledYieldWarningCount, 0)
 })
 
-test('产量：已处理、pending、affects_yield=0 均不触发未处理减产', () => {
+test('产量：已处理按10%-30%减产，pending、affects_yield=0 不计减产', () => {
   const base = computeBatchYield({ ...YIELD_BASE, warnings: [] })
   const handled = computeBatchYield({
     ...YIELD_BASE,
     warnings: [warning({ id: 2, status: 'handled', affectsYield: 1 })],
   })
-  assert.deepEqual(handled, base)
-  assert.equal(handled.mode, 'fluctuation')
+  assert.equal(handled.mode, 'handled_loss')
+  assert.ok(handled.lossRate >= 10 && handled.lossRate <= 30)
+  assert.equal(handled.adjustedYield, round2(2500 * (1 - handled.lossRate / 100)))
+  assert.equal(handled.handledYieldWarningCount, 1)
+  assert.equal(handled.unhandledWarningCount, 0)
 
   const pending = computeBatchYield({
     ...YIELD_BASE,
@@ -906,15 +909,15 @@ test('产量：已处理、pending、affects_yield=0 均不触发未处理减产
   assert.equal(notAffecting.unhandledYieldWarningCount, 0)
 })
 
-test('产量：未处理减产在50%-60%区间，且同批多条取最大值不叠加', () => {
+test('产量：未处理减产在50%-70%区间，且同批多条取最大值不叠加', () => {
   const single = computeBatchYield({
     ...YIELD_BASE,
     warnings: [warning({ id: 11 })],
   })
   assert.equal(single.mode, 'unhandled_loss')
-  assert.ok(single.lossRate >= 50 && single.lossRate <= 60)
+  assert.ok(single.lossRate >= 50 && single.lossRate <= 70)
   assert.equal(single.adjustedYield, round2(2500 * (1 - single.lossRate / 100)))
-  assert.ok(single.adjustedYield >= 1000 && single.adjustedYield <= 1250)
+  assert.ok(single.adjustedYield >= 750 && single.adjustedYield <= 1250)
   assert.equal(single.unhandledWarningCount, 1)
   assert.equal(single.unhandledYieldWarningCount, 1)
 
@@ -976,7 +979,7 @@ test('运行结束：pending 转 unhandled 后才能计为未处理减产', () =
   assert.equal(finalized[0].handledAt, '2027-12-31T00:00:00+08:00')
   const after = computeBatchYield({ ...YIELD_BASE, warnings: finalized })
   assert.equal(after.mode, 'unhandled_loss')
-  assert.ok(after.lossRate >= 50 && after.lossRate <= 60)
+  assert.ok(after.lossRate >= 50 && after.lossRate <= 70)
 })
 
 test('自动处理：手动模式保持 pending，自动模式按概率端点决定', () => {

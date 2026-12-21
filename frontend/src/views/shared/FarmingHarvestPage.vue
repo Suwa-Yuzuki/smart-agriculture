@@ -97,65 +97,31 @@
             stripe
             empty-text="暂无农事记录"
           >
-            <el-table-column label="作业日期" width="108">
-              <template #default="{ row }">{{ row.operationDate || row.operationTime || '-' }}</template>
+            <el-table-column label="作业日期" width="120">
+              <template #default="{ row }">{{ farmingDate(row) }}</template>
             </el-table-column>
             <el-table-column label="种植批次" min-width="170">
               <template #default="{ row }">
                 <div class="cell-stack">
                   <strong>{{ row.batchNo || row.batch?.batchNo || '-' }}</strong>
                   <small>{{ row.batchName || row.batch?.batchName || row.cropName || '' }}</small>
+                  <el-tag
+                    v-if="row.sourceType === 'simulation'"
+                    type="success"
+                    size="small"
+                    effect="plain"
+                    class="source-tag"
+                  >
+                    模拟自动填报
+                  </el-tag>
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="类型" width="105">
+            <el-table-column label="操作" width="110" fixed="right">
               <template #default="{ row }">
-                <el-tag :type="farmingOperationTag(row.operationType || row.type)" size="small">
-                  {{ farmingOperationLabel(row.operationType || row.type) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="作业内容 / 物料用量" min-width="220">
-              <template #default="{ row }">
-                <div class="cell-stack">
-                  <span>{{ row.content || '-' }}</span>
-                  <small v-if="row.material || row.amountPerMu !== undefined">
-                    {{ row.material || '未填物料' }}
-                    <template v-if="row.amountPerMu !== null && row.amountPerMu !== undefined">
-                      · {{ formatNumber(row.amountPerMu) }} {{ row.amountUnit || 'kg/亩' }}
-                    </template>
-                  </small>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="作业人" min-width="120">
-              <template #default="{ row }">{{ operatorNames(row) }}</template>
-            </el-table-column>
-            <el-table-column label="状态" width="88">
-              <template #default="{ row }">
-                <el-tag :type="farmingStatusTag(row.status)" size="small">
-                  {{ farmingStatusLabel(row.status) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="来源模板" width="105">
-              <template #default="{ row }">
-                <span v-if="row.sourceTemplateId || row.sourceType === 'template'" class="tag-text">
-                  {{ row.sourceType === 'template' ? 'B模板' : '模板' }} #{{ row.sourceTemplateId ?? '-' }}
-                </span>
-                <span v-else class="muted">手工</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="130" fixed="right">
-              <template #default="{ row }">
-                <div class="row-actions">
-                  <el-button v-if="canManageFarming" link type="primary" @click="editFarming(row)">
-                    编辑
-                  </el-button>
-                  <el-button v-if="canManageFarming" link type="danger" @click="deleteFarming(row)">
-                    删除
-                  </el-button>
-                </div>
+                <el-button link type="primary" @click="openFarmingDetail(row)">
+                  查看详情
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -172,7 +138,7 @@
             />
           </div>
           <p class="page-tip">
-            新增农事记录入口位于农场详情的区域卡片操作栏；可按B模板建议带入日期、物料与用量，作业人支持多选。本页不提供新增按钮。
+            新增农事记录入口位于农场详情的区域卡片操作栏；列表按“作业日期 + 种植批次”摘要展示，点击“查看详情”可查看并编辑完整记录。模拟推进到文档B作业日时自动填报的记录会标记为“模拟自动填报”。本页不提供新增按钮。
           </p>
         </el-tab-pane>
 
@@ -318,13 +284,100 @@
       v-model="farmingDialogVisible"
       :record="editingFarming"
       :portal="portal"
-      @saved="loadFarming"
+      @saved="handleFarmingSaved"
     />
     <HarvestRecordDialog
       v-model="harvestDialogVisible"
       :record="editingHarvest"
       @saved="loadHarvest"
     />
+
+    <el-dialog
+      v-model="farmingDetailVisible"
+      title="农事记录详情"
+      width="720px"
+      destroy-on-close
+    >
+      <template v-if="farmingDetail">
+        <div class="record-head">
+          <div class="cell-stack">
+            <strong>
+              {{ farmingDate(farmingDetail) }} ·
+              {{ farmingDetail.batchNo || farmingDetail.batch?.batchNo || '-' }}
+            </strong>
+            <small>
+              {{ farmingDetail.batchName || farmingDetail.batch?.batchName || '未命名批次' }}
+              <template v-if="farmingDetail.farmName"> · {{ farmingDetail.farmName }}</template>
+              <template v-if="farmingDetail.regionDisplayName || farmingDetail.regionName">
+                / {{ farmingDetail.regionDisplayName || farmingDetail.regionName }}
+              </template>
+            </small>
+          </div>
+          <div class="record-tags">
+            <el-tag :type="farmingStatusTag(farmingDetail.status)" size="small">
+              {{ farmingStatusLabel(farmingDetail.status) }}
+            </el-tag>
+            <el-tag :type="farmingSourceTag(farmingDetail)" size="small" effect="plain">
+              {{ farmingSourceLabel(farmingDetail) }}
+            </el-tag>
+          </div>
+        </div>
+        <div class="record-grid">
+          <div>
+            <span>农事类型</span>
+            <strong>
+              {{ farmingOperationLabel(farmingDetail.operationType || farmingDetail.type) }}
+            </strong>
+          </div>
+          <div>
+            <span>作业人</span>
+            <strong>{{ operatorNames(farmingDetail) }}</strong>
+          </div>
+          <div class="span-2">
+            <span>作业内容</span>
+            <strong>{{ farmingDetail.content || '-' }}</strong>
+          </div>
+          <div>
+            <span>物料</span>
+            <strong>{{ farmingDetail.material || '未填物料' }}</strong>
+          </div>
+          <div>
+            <span>物料用量</span>
+            <strong>{{ amountText(farmingDetail) }}</strong>
+          </div>
+          <div class="span-2">
+            <span>备注</span>
+            <strong>{{ farmingDetail.remark || '-' }}</strong>
+          </div>
+        </div>
+        <p class="detail-tip">
+          来源为“模拟自动填报”的记录由时间模拟按文档B作业日自动生成；编辑或删除会同步影响批次追溯。
+        </p>
+      </template>
+      <template #footer>
+        <div class="dialog-footer">
+          <div>
+            <el-button
+              v-if="canManageFarming"
+              type="primary"
+              plain
+              @click="editFarming(farmingDetail)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="canManageFarming"
+              type="danger"
+              plain
+              @click="deleteFarming(farmingDetail)"
+            >
+              删除
+            </el-button>
+          </div>
+          <el-button @click="farmingDetailVisible = false">关闭</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -345,7 +398,8 @@ import {
   FARMING_STATUS_OPTIONS,
   HARVEST_SOURCE_OPTIONS,
   farmingOperationLabel,
-  farmingOperationTag,
+  farmingSourceLabel,
+  farmingSourceTag,
   farmingStatusLabel,
   farmingStatusTag,
   harvestSourceLabel,
@@ -378,6 +432,8 @@ const farmingFilters = reactive({
 })
 const farmingDialogVisible = ref(false)
 const editingFarming = ref(null)
+const farmingDetailVisible = ref(false)
+const farmingDetail = ref(null)
 
 const harvestLoading = ref(false)
 const harvestRecords = ref([])
@@ -421,6 +477,23 @@ function operatorNames(row) {
   return '-'
 }
 
+function farmingDate(row) {
+  if (!row) return '-'
+  if (row.operationDate) return row.operationDate
+  return row.operationTime ? String(row.operationTime).slice(0, 10) : '-'
+}
+
+function amountText(row) {
+  if (!row) return '-'
+  if (row.amountPerMu === null || row.amountPerMu === undefined) return '未填用量'
+  return `${formatNumber(row.amountPerMu)} ${row.amountUnit || 'kg/亩'}`
+}
+
+function openFarmingDetail(row) {
+  farmingDetail.value = row
+  farmingDetailVisible.value = true
+}
+
 async function loadFarming() {
   farmingLoading.value = true
   try {
@@ -443,6 +516,19 @@ async function loadFarming() {
     ElMessage.error(error.message || '加载农事记录失败')
   } finally {
     farmingLoading.value = false
+  }
+}
+
+async function handleFarmingSaved(data) {
+  const recordId = data?.id ?? farmingDetail.value?.id
+  await loadFarming()
+  if (!farmingDetail.value || String(farmingDetail.value.id) !== String(recordId)) return
+  const fresh = farmingRecords.value.find((item) => String(item.id) === String(recordId))
+  if (fresh) {
+    farmingDetail.value = fresh
+  } else {
+    farmingDetail.value = null
+    farmingDetailVisible.value = false
   }
 }
 
@@ -526,6 +612,10 @@ async function deleteFarming(row) {
   try {
     await farmingRecordsApi.deleteFarmingRecord(row.id)
     ElMessage.success('农事记录已删除')
+    if (farmingDetail.value && String(farmingDetail.value.id) === String(row.id)) {
+      farmingDetail.value = null
+      farmingDetailVisible.value = false
+    }
     await loadFarming()
   } catch (error) {
     ElMessage.error(error.message || '删除失败，请稍后重试')
@@ -634,6 +724,10 @@ onMounted(async () => {
   font-size: 12px;
 }
 
+.source-tag {
+  align-self: flex-start;
+}
+
 .row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -657,6 +751,69 @@ onMounted(async () => {
   line-height: 1.7;
 }
 
+.record-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #edf2ee;
+}
+
+.record-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.record-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid #e7efe9;
+  border-radius: 9px;
+  background: #f7faf7;
+}
+
+.record-grid .span-2 {
+  grid-column: 1 / -1;
+}
+
+.record-grid span {
+  color: #8a9c91;
+  font-size: 12px;
+}
+
+.record-grid strong {
+  color: #2b5a3e;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.detail-tip {
+  margin: 12px 0 0;
+  color: #94a49b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .muted {
   color: #9aa9a0;
   font-size: 12px;
@@ -673,6 +830,10 @@ onMounted(async () => {
   .filter-select,
   .date-range {
     width: 100%;
+  }
+
+  .record-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

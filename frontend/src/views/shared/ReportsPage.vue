@@ -331,8 +331,7 @@
           <section class="detail-section">
             <h4>基本信息</h4>
             <el-descriptions :column="2" border size="small">
-              <el-descriptions-item label="关联运行">#{{ detailReport.runId ?? detailRun.id ?? '-' }}</el-descriptions-item>
-              <el-descriptions-item label="配置版本">#{{ detailRun.configVersionId ?? detailReport.configVersionId ?? '-' }}</el-descriptions-item>
+              <el-descriptions-item label="模拟运行">#{{ detailReport.runId ?? detailRun.id ?? '-' }}</el-descriptions-item>
               <el-descriptions-item label="时间范围">
                 {{ detailRun.baseDate || '-' }} ~ {{ detailRun.currentDate || '-' }}
               </el-descriptions-item>

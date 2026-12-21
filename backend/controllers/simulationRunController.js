@@ -23,6 +23,37 @@ async function advanceRun(req, res) {
   sendSuccess(res, data)
 }
 
+async function pauseRun(req, res) {
+  const data = await simulationRunService.pauseRun(req.params.id, req.user, {
+    ip: req.ip,
+  })
+  sendSuccess(res, data)
+}
+
+async function resumeRun(req, res) {
+  const data = await simulationRunService.resumeRun(req.params.id, req.user, {
+    ip: req.ip,
+  })
+  sendSuccess(res, data)
+}
+
+async function updateDuration(req, res) {
+  const data = await simulationRunService.updateRunDuration(
+    req.params.id,
+    req.body,
+    req.user,
+    { ip: req.ip },
+  )
+  sendSuccess(res, data)
+}
+
+async function resetRun(req, res) {
+  const data = await simulationRunService.resetRun(req.params.id, req.user, {
+    ip: req.ip,
+  })
+  sendSuccess(res, data)
+}
+
 async function switchMode(req, res) {
   const data = await simulationRunService.switchRunMode(req.params.id, req.body, req.user, {
     ip: req.ip,
@@ -45,6 +76,10 @@ module.exports = {
   listRuns,
   getRun,
   advanceRun,
+  pauseRun,
+  resumeRun,
+  updateDuration,
+  resetRun,
   switchMode,
   finishRun,
   replayRun,

@@ -37,6 +37,16 @@ const CONFIG_DEFINITIONS = {
     defaultValue: '10',
     label: '产量浮动区间（%）',
   },
+  handledLossMinPct: {
+    key: 'handled_loss_min_pct',
+    defaultValue: '10',
+    label: '已处理预警最小减产比例（%）',
+  },
+  handledLossMaxPct: {
+    key: 'handled_loss_max_pct',
+    defaultValue: '30',
+    label: '已处理预警最大减产比例（%）',
+  },
   unhandledLossMinPct: {
     key: 'unhandled_loss_min_pct',
     defaultValue: '50',
@@ -44,7 +54,7 @@ const CONFIG_DEFINITIONS = {
   },
   unhandledLossMaxPct: {
     key: 'unhandled_loss_max_pct',
-    defaultValue: '60',
+    defaultValue: '70',
     label: '未处理预警最大减产比例（%）',
   },
   autoHandlingProbabilityPct: {
@@ -137,8 +147,10 @@ function buildConfigResponse(byKey) {
     const def = CONFIG_DEFINITIONS[field]
     return byKey.get(def.key)?.configValue ?? def.defaultValue
   }
+  const handledLossMinPct = parsePercent(raw('handledLossMinPct'), 10)
+  const handledLossMaxPct = parsePercent(raw('handledLossMaxPct'), 30)
   const unhandledLossMinPct = parsePercent(raw('unhandledLossMinPct'), 50)
-  const unhandledLossMaxPct = parsePercent(raw('unhandledLossMaxPct'), 60)
+  const unhandledLossMaxPct = parsePercent(raw('unhandledLossMaxPct'), 70)
   const configs = [...byKey.values()]
   const updatedAt = configs.reduce((latest, config) => {
     if (!latest) return config.updatedAt
@@ -149,6 +161,9 @@ function buildConfigResponse(byKey) {
     warningReminderHours: parseInteger(raw('warningReminderHours'), 48, 1, 8760),
     envWarningConsecutiveDays: parseInteger(raw('envWarningConsecutiveDays'), 3, 1, 30),
     yieldFluctuationPct: parsePercent(raw('yieldFluctuationPct'), 10),
+    handledLossMinPct,
+    handledLossMaxPct:
+      handledLossMaxPct < handledLossMinPct ? handledLossMinPct : handledLossMaxPct,
     unhandledLossMinPct,
     unhandledLossMaxPct:
       unhandledLossMaxPct < unhandledLossMinPct ? unhandledLossMinPct : unhandledLossMaxPct,
@@ -213,6 +228,20 @@ function normalizeUpdates(payload, current) {
       '无未处理减产预警时，运行产量在预计值上下的浮动比例',
     )
   }
+  if (payload.handledLossMinPct !== undefined) {
+    push(
+      'handledLossMinPct',
+      validatePercent(payload.handledLossMinPct, '已处理预警最小减产比例'),
+      '处理预警后，单批最小减产比例',
+    )
+  }
+  if (payload.handledLossMaxPct !== undefined) {
+    push(
+      'handledLossMaxPct',
+      validatePercent(payload.handledLossMaxPct, '已处理预警最大减产比例'),
+      '处理预警后，单批最大减产比例',
+    )
+  }
   if (payload.unhandledLossMinPct !== undefined) {
     push(
       'unhandledLossMinPct',
@@ -250,8 +279,13 @@ function normalizeUpdates(payload, current) {
   }
 
   const next = {
+    handledLossMinPct: payload.handledLossMinPct ?? current.handledLossMinPct,
+    handledLossMaxPct: payload.handledLossMaxPct ?? current.handledLossMaxPct,
     unhandledLossMinPct: payload.unhandledLossMinPct ?? current.unhandledLossMinPct,
     unhandledLossMaxPct: payload.unhandledLossMaxPct ?? current.unhandledLossMaxPct,
+  }
+  if (next.handledLossMinPct > next.handledLossMaxPct) {
+    throw new AppError(40001, '已处理预警最小减产比例不能大于最大减产比例', 400)
   }
   if (next.unhandledLossMinPct > next.unhandledLossMaxPct) {
     throw new AppError(40001, '未处理预警最小减产比例不能大于最大减产比例', 400)
@@ -292,6 +326,8 @@ async function getSimulationRuntimeConfig() {
     warningReminderHours: config.warningReminderHours,
     envWarningConsecutiveDays: config.envWarningConsecutiveDays,
     yieldFluctuationPct: config.yieldFluctuationPct,
+    handledLossMinPct: config.handledLossMinPct,
+    handledLossMaxPct: config.handledLossMaxPct,
     unhandledLossMinPct: config.unhandledLossMinPct,
     unhandledLossMaxPct: config.unhandledLossMaxPct,
     autoHandlingProbabilityPct: config.autoHandlingProbabilityPct,

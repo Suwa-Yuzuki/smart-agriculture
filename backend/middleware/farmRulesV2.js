@@ -268,17 +268,18 @@ function detectorCreateRulesV2() {
     optionalIntField('configRegionId', '配置区域快照ID', { min: 1 }),
     optionalIntField('regionId', '配置区域快照ID', { min: 1 }),
     optionalIntField('farmConfigRegionId', '配置区域快照ID', { min: 1 }),
+    optionalEnumField('scope', ['region', 'external'], '侦测器范围'),
+    optionalEnumField('detectorScope', ['region', 'external'], '侦测器范围'),
     body().custom((_value, { req }) => {
       const regionId =
         req.body.configRegionId ?? req.body.regionId ?? req.body.farmConfigRegionId
-      if (!regionId) throw new Error('配置区域快照ID格式不正确')
+      const scope = req.body.scope ?? req.body.detectorScope
+      if (scope === 'external') return true
+      if (!regionId) throw new Error('区域侦测器必须指定配置区域快照ID')
       return true
     }),
-    requiredStringField('detectorCode', '侦测器编码', 50),
-    requiredStringField('name', '侦测器名称', 100),
-    body('metricKey')
-      .isIn(CONDITION_KEYS)
-      .withMessage('侦测器指标不正确'),
+    optionalNullableStringField('detectorCode', '侦测器编码', 50),
+    optionalNullableStringField('name', '侦测器名称', 100),
     optionalEnumField('status', ['active', 'disabled'], '侦测器状态'),
     optionalNullableStringField('remark', '侦测器备注', 255),
   ]
@@ -288,14 +289,10 @@ function detectorUpdateRulesV2() {
   return [
     optionalNonEmptyStringField('detectorCode', '侦测器编码', 50),
     optionalNonEmptyStringField('name', '侦测器名称', 100),
-    body('metricKey')
-      .optional()
-      .isIn(CONDITION_KEYS)
-      .withMessage('侦测器指标不正确'),
     optionalEnumField('status', ['active', 'disabled'], '侦测器状态'),
     optionalNullableStringField('remark', '侦测器备注', 255),
     body().custom((_value, { req }) => {
-      const fields = ['detectorCode', 'name', 'metricKey', 'status', 'remark']
+      const fields = ['detectorCode', 'name', 'status', 'remark']
       if (!fields.some((field) => req.body[field] !== undefined)) {
         throw new Error('请提供需要修改的字段')
       }

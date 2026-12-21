@@ -123,6 +123,19 @@ async function submitVersion(req, res) {
   sendSuccess(res, version)
 }
 
+async function deleteVersion(req, res) {
+  const result = await farmConfigService.deleteCurrentConfig(req.params.id, req.user)
+  await operationLogService.logRequest(req, {
+    module: '唯一配置',
+    action: '删除唯一配置',
+    targetType: 'farm_config_version',
+    targetId: result.configVersionId,
+    detail: `删除唯一配置 #${result.configVersionId}；系统不会自动生成新配置`,
+    result: 'success',
+  })
+  sendSuccess(res, result)
+}
+
 module.exports = {
   listVersions,
   createVersion,
@@ -133,4 +146,5 @@ module.exports = {
   updateDetector,
   deleteDetector,
   submitVersion,
+  deleteVersion,
 }

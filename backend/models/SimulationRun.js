@@ -13,7 +13,7 @@ module.exports = (sequelize, DataTypes) =>
       durationDays: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
       progressDays: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
       status: {
-        type: DataTypes.ENUM('running', 'completed', 'voided'),
+        type: DataTypes.ENUM('running', 'paused', 'completed', 'voided'),
         allowNull: false,
         defaultValue: 'running',
       },

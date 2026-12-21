@@ -38,9 +38,9 @@ const {
   truncate,
 } = require('./productionHelpers')
 
-const GROWTH_STATUSES = ['planned', 'growing', 'harvested']
+const GROWTH_STATUSES = ['planned', 'growing', 'harvestable', 'harvested']
 const RISK_STATUSES = ['normal', 'warning', 'affected']
-const ACTIVE_GROWTH_STATUSES = ['planned', 'growing']
+const ACTIVE_GROWTH_STATUSES = ['planned', 'growing', 'harvestable']
 
 const BATCH_REFERENCES = [
   { table: 'farming_records', column: 'batch_id', label: '农事记录' },
@@ -478,25 +478,24 @@ async function createBatch(payload = {}, user) {
       throw new AppError(40901, '农场已停用，无法创建种植批次', 409)
     }
 
-    const latestVersion = await FarmConfigVersion.findOne({
-      where: { farmId: farm.id },
-      order: [
-        ['versionNo', 'DESC'],
-        ['id', 'DESC'],
-      ],
-      transaction,
-    })
-    if (!latestVersion || latestVersion.status !== 'approved') {
-      throw new AppError(40901, '农场最新配置版本未审批通过，无法创建种植批次', 409, {
-        latestVersionId: latestVersion?.id ?? null,
-        latestVersionStatus: latestVersion?.status ?? null,
-        activeConfigVersionId: farm.activeConfigVersionId ?? null,
-      })
-    }
-    if (Number(farm.activeConfigVersionId) !== Number(latestVersion.id)) {
-      throw new AppError(40901, '农场当前生效配置版本不是最新已通过版本，无法创建种植批次', 409, {
-        latestVersionId: latestVersion.id,
-        latestVersionStatus: latestVersion.status,
+    const activeVersion = farm.activeConfigVersionId
+      ? await FarmConfigVersion.findOne({
+          where: { id: farm.activeConfigVersionId, farmId: farm.id },
+          transaction,
+        })
+      : null
+    const latestVersion =
+      activeVersion ||
+      (await FarmConfigVersion.findOne({
+        where: { farmId: farm.id },
+        order: [
+          ['versionNo', 'DESC'],
+          ['id', 'DESC'],
+        ],
+        transaction,
+      }))
+    if (!latestVersion) {
+      throw new AppError(40901, '农场尚未建立唯一配置，无法创建种植批次', 409, {
         activeConfigVersionId: farm.activeConfigVersionId ?? null,
       })
     }

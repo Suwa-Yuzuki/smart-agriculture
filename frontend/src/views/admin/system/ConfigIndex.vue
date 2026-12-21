@@ -67,6 +67,30 @@
             />
             <p class="field-hint">默认 10%；用于产量波动与减产判定的百分比阈值，范围 0—100。</p>
           </el-form-item>
+          <el-form-item label="已处理预警最小减产幅度（%）" prop="handledLossMinPct">
+            <el-input-number
+              v-model="form.handledLossMinPct"
+              :min="0"
+              :max="100"
+              :precision="2"
+              :step="1"
+              controls-position="right"
+              style="width: 220px"
+            />
+            <p class="field-hint">默认 10%；预警处理后在该区间内扣减产量，且不得大于最大减产幅度。</p>
+          </el-form-item>
+          <el-form-item label="已处理预警最大减产幅度（%）" prop="handledLossMaxPct">
+            <el-input-number
+              v-model="form.handledLossMaxPct"
+              :min="0"
+              :max="100"
+              :precision="2"
+              :step="1"
+              controls-position="right"
+              style="width: 220px"
+            />
+            <p class="field-hint">默认 30%；范围 0—100，且不得小于最小减产幅度。</p>
+          </el-form-item>
           <el-form-item label="未处理预警最小减产幅度（%）" prop="unhandledLossMinPct">
             <el-input-number
               v-model="form.unhandledLossMinPct"
@@ -89,21 +113,7 @@
               controls-position="right"
               style="width: 220px"
             />
-            <p class="field-hint">默认 60%；范围 0—100，且不得小于最小减产幅度。</p>
-          </el-form-item>
-          <el-form-item label="自动处理预警概率（%）" prop="autoHandlingProbabilityPct">
-            <el-input-number
-              v-model="form.autoHandlingProbabilityPct"
-              :min="0"
-              :max="100"
-              :precision="2"
-              :step="5"
-              controls-position="right"
-              style="width: 220px"
-            />
-            <p class="field-hint">
-              默认 50%；自动模式下按随机种子与策略决定预警处理/不处理结果的概率，范围 0—100。
-            </p>
+            <p class="field-hint">默认 70%；范围 0—100，且不得小于最小减产幅度。</p>
           </el-form-item>
           <el-form-item label="单区域单活动批次约束" prop="singleActiveBatchEnforced">
             <div class="switch-row">
@@ -113,7 +123,7 @@
               </el-tag>
             </div>
             <p class="field-hint">
-              默认开启：同一区域同一时刻仅允许一个计划中或生长中的活动批次；关闭后可放宽，历史批次仍可查。
+              默认开启：同一区域同一时刻仅允许一个计划中、生长中或可采收的活动批次；关闭后可放宽，历史批次仍可查。
             </p>
           </el-form-item>
         </div>
@@ -143,9 +153,11 @@
             <el-tag type="info" effect="plain">连续越限 {{ savedConfig.envWarningConsecutiveDays }} 日</el-tag>
             <el-tag type="info" effect="plain">波动阈值 {{ savedConfig.yieldFluctuationPct }}%</el-tag>
             <el-tag type="info" effect="plain">
+              已处理减产 {{ savedConfig.handledLossMinPct }}%—{{ savedConfig.handledLossMaxPct }}%
+            </el-tag>
+            <el-tag type="info" effect="plain">
               未处理减产 {{ savedConfig.unhandledLossMinPct }}%—{{ savedConfig.unhandledLossMaxPct }}%
             </el-tag>
-            <el-tag type="info" effect="plain">自动处理概率 {{ savedConfig.autoHandlingProbabilityPct }}%</el-tag>
             <el-tag :type="savedConfig.singleActiveBatchEnforced ? 'success' : 'warning'" effect="plain">
               单活动批次{{ savedConfig.singleActiveBatchEnforced ? '开启' : '关闭' }}
             </el-tag>
@@ -182,9 +194,10 @@ const DEFAULTS = {
   warningReminderHours: 48,
   envWarningConsecutiveDays: 3,
   yieldFluctuationPct: 10,
+  handledLossMinPct: 10,
+  handledLossMaxPct: 30,
   unhandledLossMinPct: 50,
-  unhandledLossMaxPct: 60,
-  autoHandlingProbabilityPct: 50,
+  unhandledLossMaxPct: 70,
   singleActiveBatchEnforced: true,
   genericVarietyTerms: [...GENERIC_VARIETY_TERMS],
 }
@@ -232,12 +245,10 @@ function normalizeConfig(data) {
       DEFAULTS.envWarningConsecutiveDays,
     ),
     yieldFluctuationPct: pickNumber('yieldFluctuationPct', DEFAULTS.yieldFluctuationPct),
+    handledLossMinPct: pickNumber('handledLossMinPct', DEFAULTS.handledLossMinPct),
+    handledLossMaxPct: pickNumber('handledLossMaxPct', DEFAULTS.handledLossMaxPct),
     unhandledLossMinPct: pickNumber('unhandledLossMinPct', DEFAULTS.unhandledLossMinPct),
     unhandledLossMaxPct: pickNumber('unhandledLossMaxPct', DEFAULTS.unhandledLossMaxPct),
-    autoHandlingProbabilityPct: pickNumber(
-      'autoHandlingProbabilityPct',
-      DEFAULTS.autoHandlingProbabilityPct,
-    ),
     singleActiveBatchEnforced: pickBoolean(
       'singleActiveBatchEnforced',
       DEFAULTS.singleActiveBatchEnforced,
@@ -298,6 +309,40 @@ const rules = {
   warningReminderHours: [integerRule(1, 8760, '预警催办时限')],
   envWarningConsecutiveDays: [integerRule(1, 30, '连续越限天数')],
   yieldFluctuationPct: [percentRule('产量波动阈值')],
+  handledLossMinPct: [
+    percentRule('已处理预警最小减产幅度'),
+    {
+      validator: (_rule, value, callback) => {
+        if (
+          value !== null &&
+          value !== undefined &&
+          form.handledLossMaxPct !== null &&
+          form.handledLossMaxPct !== undefined &&
+          Number(value) > Number(form.handledLossMaxPct)
+        ) {
+          callback(new Error('已处理预警最小减产幅度不能大于最大减产幅度'))
+        } else callback()
+      },
+      trigger: ['blur', 'change'],
+    },
+  ],
+  handledLossMaxPct: [
+    percentRule('已处理预警最大减产幅度'),
+    {
+      validator: (_rule, value, callback) => {
+        if (
+          value !== null &&
+          value !== undefined &&
+          form.handledLossMinPct !== null &&
+          form.handledLossMinPct !== undefined &&
+          Number(value) < Number(form.handledLossMinPct)
+        ) {
+          callback(new Error('已处理预警最大减产幅度不能小于最小减产幅度'))
+        } else callback()
+      },
+      trigger: ['blur', 'change'],
+    },
+  ],
   unhandledLossMinPct: [
     percentRule('未处理预警最小减产幅度'),
     {
@@ -332,7 +377,6 @@ const rules = {
       trigger: ['blur', 'change'],
     },
   ],
-  autoHandlingProbabilityPct: [percentRule('自动处理预警概率')],
   genericVarietyTerms: [
     {
       validator: (_rule, value, callback) => {
@@ -382,9 +426,10 @@ async function saveConfig() {
       warningReminderHours: Number(form.warningReminderHours),
       envWarningConsecutiveDays: Number(form.envWarningConsecutiveDays),
       yieldFluctuationPct: Number(form.yieldFluctuationPct),
+      handledLossMinPct: Number(form.handledLossMinPct),
+      handledLossMaxPct: Number(form.handledLossMaxPct),
       unhandledLossMinPct: Number(form.unhandledLossMinPct),
       unhandledLossMaxPct: Number(form.unhandledLossMaxPct),
-      autoHandlingProbabilityPct: Number(form.autoHandlingProbabilityPct),
       singleActiveBatchEnforced: Boolean(form.singleActiveBatchEnforced),
       genericVarietyTerms: terms.join('、'),
     }

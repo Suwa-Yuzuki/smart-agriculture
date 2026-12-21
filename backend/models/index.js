@@ -196,6 +196,14 @@ SimulationDetector.belongsTo(FarmConfigRegion, {
   foreignKey: 'configRegionId',
   as: 'configRegion',
 })
+FarmConfigVersion.hasMany(SimulationDetector, {
+  foreignKey: 'configVersionId',
+  as: 'simulationDetectors',
+})
+SimulationDetector.belongsTo(FarmConfigVersion, {
+  foreignKey: 'configVersionId',
+  as: 'configVersion',
+})
 
 FarmRegion.hasMany(PlantingBatch, { foreignKey: 'regionId', as: 'batches' })
 PlantingBatch.belongsTo(FarmRegion, { foreignKey: 'regionId', as: 'region' })
@@ -314,6 +322,15 @@ FarmRegion.hasMany(EnvironmentObservation, { foreignKey: 'regionId', as: 'observ
 
 SimulationRun.hasMany(HarvestRecord, { foreignKey: 'simulationRunId', as: 'harvestRecords' })
 HarvestRecord.belongsTo(SimulationRun, { foreignKey: 'simulationRunId', as: 'simulationRun' })
+
+SimulationRun.hasMany(FarmingRecord, {
+  foreignKey: 'simulationRunId',
+  as: 'autoFarmingRecords',
+})
+FarmingRecord.belongsTo(SimulationRun, {
+  foreignKey: 'simulationRunId',
+  as: 'simulationRun',
+})
 
 ApprovalRequest.belongsTo(Farm, { foreignKey: 'farmId', as: 'farm' })
 Farm.hasMany(ApprovalRequest, { foreignKey: 'farmId', as: 'approvalRequests' })

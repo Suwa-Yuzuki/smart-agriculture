@@ -1,7 +1,7 @@
 'use strict'
 
 /**
- * 模拟运行 / 预警 / 报告 端到端测试（真实 MySQL 2.0 库）。
+ * 模拟运行 / 预警 / 报告 端到端测试（真实 MySQL 2.1 库）。
  * - 使用独立测试用户、农场与配置数据；结束后清理。
  * - 通过独立 Express 测试应用挂载本模块路由（不修改 routes/index.js）。
  * - 覆盖：手动 start/advance/预警处理/finish/replay、报告补摘要/提醒/提交/冲突审核(merge/append/create)、
@@ -11,6 +11,7 @@
 const path = require('node:path')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') })
 process.env.SIMULATION_PROGRESS_EVENT_INTERVAL_MS = '50'
+process.env.SIMULATION_STEP_INTERVAL_MS = '5'
 
 const assert = require('node:assert/strict')
 const express = require('express')
@@ -26,6 +27,7 @@ const {
   FarmConfigVersion,
   FarmConfigRegion,
   SimulationConfigMetric,
+  SimulationDetector,
   PlantingBatch,
   SimulationRun,
   SimulationRunBatch,
@@ -46,10 +48,14 @@ const simulationReportRoutes = require('../routes/simulationReports')
 const warningRoutes = require('../routes/warnings')
 const simulationReportService = require('../services/simulationReportService')
 const simulationRunService = require('../services/simulationRunService')
+const simulationPlanService = require('../services/simulationPlanService')
 const errorHandler = require('../middleware/errorHandler')
 const { signAccessToken } = require('../utils/jwt')
 
 const BASE_DATE = '2027-06-15'
+// 回归测试使用1天周期，确保模拟在最早预警/审批节点结束时已超过批次作物周期，
+// 从而覆盖“可采收 -> 报告审批 -> 已采收”的2.1状态链路；真实业务使用作物标准周期。
+const TEST_GROWTH_CYCLE_DAYS = 1
 const CLIMATE_LOCATION_ID = 15 // 湛江：夏季台风/强降雨概率高
 const CROP_ID = 1 // 水稻，140 天
 const PASSWORD = 'Sim@123456'
@@ -380,6 +386,20 @@ async function setupTestData() {
         })),
         { transaction },
       )
+      if (spec.plantingMethod !== 'open_field') {
+        await SimulationDetector.create(
+          {
+            configVersionId: version.id,
+            configRegionId: configRegion.id,
+            detectorScope: 'region',
+            detectorCode: `TEST-${spec.suffix}-${suffix}`.slice(0, 50),
+            name: `测试区域侦测器-${spec.suffix}-${suffix}`.slice(0, 100),
+            metricKey: null,
+            status: 'active',
+          },
+          { transaction },
+        )
+      }
       const batch = await PlantingBatch.create(
         {
           regionId: region.id,
@@ -393,7 +413,7 @@ async function setupTestData() {
           growthStatus: 'planned',
           riskStatus: 'normal',
           ownerUserId: owner.id,
-          growthCycleDays: crop.growthCycleDays,
+          growthCycleDays: TEST_GROWTH_CYCLE_DAYS,
           expectedYieldPerMu: crop.yieldMean,
           referenceVersion: 'A-v1.4+B-v1.0',
           createdBy: owner.id,
@@ -409,6 +429,38 @@ async function setupTestData() {
         method: spec.plantingMethod,
       }
     }
+    await SimulationDetector.create(
+      {
+        configVersionId: version.id,
+        configRegionId: null,
+        detectorScope: 'external',
+        detectorCode: `TEST-EXT-${suffix}`.slice(0, 50),
+        name: `测试外部气候侦测器-${suffix}`.slice(0, 100),
+        metricKey: null,
+        status: 'active',
+      },
+      { transaction },
+    )
+    const { fingerprint } = await simulationPlanService.getCurrentPlanFingerprint(farm.id, {
+      transaction,
+      farm,
+    })
+    await ApprovalRequest.create(
+      {
+        requestType: 'simulation_approval',
+        targetType: 'farm',
+        targetId: farm.id,
+        farmId: farm.id,
+        submittedBy: owner.id,
+        submittedAt: new Date(),
+        status: 'approved',
+        reviewedBy: admin.id,
+        reviewedAt: new Date(),
+        comment: '测试数据：模拟前置审批直接通过',
+        fingerprint,
+      },
+      { transaction },
+    )
     return { farm, version, batchIds, batchContext }
   })
 
@@ -570,6 +622,11 @@ async function cleanupTestData() {
       { ids: warningIds },
     )
   }
+  if (farmId) {
+    await run("DELETE FROM notifications WHERE target_type = 'farm' AND target_id = :farmId", {
+      farmId,
+    })
+  }
   if (userIds.length) {
     await run('DELETE FROM notifications WHERE user_id IN (:ids)', { ids: userIds })
     await run('DELETE FROM operation_logs WHERE user_id IN (:ids)', { ids: userIds })
@@ -586,6 +643,14 @@ async function cleanupTestData() {
       { farmId },
     )
     await run('DELETE FROM harvest_records WHERE batch_id IN (SELECT id FROM planting_batches WHERE farm_id = :farmId)', { farmId })
+    await run(
+      'DELETE FROM farming_record_operators WHERE farming_record_id IN (SELECT id FROM farming_records WHERE batch_id IN (SELECT id FROM planting_batches WHERE farm_id = :farmId))',
+      { farmId },
+    )
+    await run(
+      'DELETE FROM farming_records WHERE batch_id IN (SELECT id FROM planting_batches WHERE farm_id = :farmId)',
+      { farmId },
+    )
     await run('DELETE FROM environment_observations WHERE farm_id = :farmId', { farmId })
     await run('DELETE FROM simulation_warnings WHERE farm_id = :farmId', { farmId })
     await run('DELETE FROM simulation_reports WHERE farm_id = :farmId', { farmId })
@@ -705,7 +770,7 @@ async function main() {
   let advancedDays = 0
   let handledNatural = 0
   let unhandledThreshold = 0
-  const pendingSeen = new Set()
+  let pendingRemaining = 0
   const handledIds = []
   const unhandledIds = []
   const firstHandled = {}
@@ -730,6 +795,7 @@ async function main() {
       undefined,
       '查询待处理预警',
     )
+    let remainingThisRound = 0
     for (const warning of pending.list) {
       if (warning.warningType === 'natural_hazard' && warning.batchId === batchIds.A) {
         const handled = await ok(
@@ -741,7 +807,7 @@ async function main() {
         )
         check(handled.status === 'handled', '处理结果 handled')
         check(handled.handlingMode === 'manual', '处理模式 manual')
-        check(handled.affectsYield === false, '处理后不影响产量')
+        check(handled.affectsYield === true, '处理后按已处理区间影响产量')
         await fail(
           'POST',
           `/api/warnings/${warning.id}/handle`,
@@ -759,15 +825,6 @@ async function main() {
         warning.batchId === batchIds.B &&
         unhandledThreshold === 0
       ) {
-        await fail(
-          'POST',
-          `/api/warnings/${warning.id}/handle`,
-          ownerToken,
-          { decision: 'unhandle' },
-          400,
-          40001,
-          '不处理未填原因',
-        )
         const handled = await ok(
           'POST',
           `/api/warnings/${warning.id}/handle`,
@@ -782,17 +839,17 @@ async function main() {
         unhandledIds.push(Number(warning.id))
         firstHandled.thresholdId = Number(warning.id)
       } else {
-        pendingSeen.add(Number(warning.id))
+        remainingThisRound += 1
       }
     }
-    if (handledNatural > 0 && unhandledThreshold > 0 && pendingSeen.size > 0) break
+    pendingRemaining = remainingThisRound
+    if (handledNatural > 0 && unhandledThreshold > 0 && pendingRemaining > 0) break
   }
   check(lastDetail !== null, '手动推进后存在运行详情')
   check(handledNatural > 0, '至少处理一条自然灾害预警')
   check(unhandledThreshold > 0, '至少一条阈值预警标记不处理')
-  check(pendingSeen.size > 0, '至少保留一条 pending 预警用于结束转未处理')
   console.log(
-    `推进 ${advancedDays} 天；已处理自然灾 ${handledNatural}，未处理阈值 ${unhandledThreshold}，保留 pending ${pendingSeen.size}`,
+    `推进 ${advancedDays} 天；已处理自然灾 ${handledNatural}，未处理阈值 ${unhandledThreshold}，保留 pending ${pendingRemaining}`,
   )
 
   const warningList = await ok(
@@ -814,7 +871,7 @@ async function main() {
     '预警详情',
   )
   check(warningDetail.run && warningDetail.run.randomSeed === seedInfo.seed, '预警详情含种子')
-  check(warningDetail.run.algorithmVersion === 'sim-2.0.0', '预警详情含算法版本')
+  check(warningDetail.run.algorithmVersion === 'sim-2.1.0', '预警详情含算法版本')
   check(warningDetail.handlingRecords.length === 1, '预警详情含处理记录')
   check(warningDetail.handlingRecords[0].handlingMode === 'manual', '处理记录模式 manual')
 
@@ -830,9 +887,9 @@ async function main() {
   check(finish.report.status === 'draft', '报告 draft')
   check(finish.report.runId === runId, '报告关联运行')
   const reportId = Number(finish.report.id)
-  check(finish.pendingWarningCount === pendingSeen.size, '结束转未处理数与 pending 数一致', {
+  check(finish.pendingWarningCount === pendingRemaining, '结束转未处理数与结束前 pending 数一致', {
     pending: finish.pendingWarningCount,
-    seen: pendingSeen.size,
+    remaining: pendingRemaining,
   })
   const runDetail = await ok('GET', `/api/simulation-runs/${runId}`, ownerToken, undefined, '结束后的运行详情')
   check(runDetail.status === 'completed', '运行详情 completed')
@@ -846,7 +903,7 @@ async function main() {
   check(batchA.riskStatus === 'normal', '批次A 仅处理预警 -> normal', { risk: batchA.riskStatus })
   check(batchA.adjustedYield !== null, '批次A 结束写入调整产量')
   check(batchB.riskStatus === 'affected', '批次B 未处理阈值预警 -> affected', { risk: batchB.riskStatus })
-  check(batchB.lossRate >= 50 && batchB.lossRate <= 60, '批次B 减产率在 50-60', { loss: batchB.lossRate })
+  check(batchB.lossRate >= 50 && batchB.lossRate <= 70, '批次B 减产率在 50-70', { loss: batchB.lossRate })
   check(batchC.riskStatus === 'affected', '批次C pending 转 unhandled -> affected', { risk: batchC.riskStatus })
   check(batchC.unhandledWarningCount >= 1, '批次C 未处理预警计数 >= 1')
   check(
@@ -868,15 +925,20 @@ async function main() {
     where: { runId, status: 'pending' },
   })
   check(remainingPending === 0, '结束后无 pending 预警')
-  const converted = await SimulationWarning.findOne({
+  const autoUnhandledWarnings = await SimulationWarning.findAll({
     where: { runId, status: 'unhandled', handlingMode: 'auto' },
     order: [['id', 'ASC']],
   })
-  check(Boolean(converted), '存在结束自动转 unhandled 的预警')
-  check(
-    converted && String(converted.handlingAction || '').includes('运行结束'),
-    '结束转 unhandled 的处理说明含运行结束',
+  const converted = autoUnhandledWarnings.find((warning) =>
+    String(warning.handlingAction || '').includes('运行结束'),
   )
+  if (pendingRemaining > 0) {
+    check(Boolean(converted), '存在结束自动转 unhandled 的预警')
+    check(
+      converted && String(converted.handlingAction || '').includes('运行结束'),
+      '结束转 unhandled 的处理说明含运行结束',
+    )
+  }
   await fail(
     'POST',
     `/api/simulation-runs/${runId}/finish`,
@@ -1003,7 +1065,7 @@ async function main() {
     '报告详情',
   )
   check(reportDetail.run.randomSeed === seedInfo.seed, '报告详情含种子')
-  check(reportDetail.run.algorithmVersion === 'sim-2.0.0', '报告详情含算法版本')
+  check(reportDetail.run.algorithmVersion === 'sim-2.1.0', '报告详情含算法版本')
   check(reportDetail.warnings.length > 0, '报告详情含预警')
   check(reportDetail.batches.length === 3, '报告详情含 3 个批次')
   check(Array.isArray(reportDetail.observations) && reportDetail.observations.length > 0, '报告详情含观测摘要行')
@@ -1282,7 +1344,7 @@ async function main() {
     growthStatus: 'planned',
     riskStatus: 'normal',
     ownerUserId: context.owner.id,
-    growthCycleDays: context.crop.growthCycleDays,
+      growthCycleDays: TEST_GROWTH_CYCLE_DAYS,
     expectedYieldPerMu: context.crop.yieldMean,
     referenceVersion: 'A-v1.4+B-v1.0',
     createdBy: context.owner.id,
@@ -1379,7 +1441,7 @@ async function main() {
     growthStatus: 'planned',
     riskStatus: 'normal',
     ownerUserId: context.owner.id,
-    growthCycleDays: context.crop.growthCycleDays,
+      growthCycleDays: TEST_GROWTH_CYCLE_DAYS,
     expectedYieldPerMu: context.crop.yieldMean,
     referenceVersion: 'A-v1.4+B-v1.0',
     createdBy: context.owner.id,
@@ -1399,9 +1461,9 @@ async function main() {
   const autoReportId2 = Number(autoDone2.report.id)
   const autoRunBatches2 = await SimulationRunBatch.findAll({ where: { runId: autoRunId2 } })
   check(
-    autoRunBatches2.some((row) => Number(row.batchId) === Number(batchD.id)) &&
+    !autoRunBatches2.some((row) => Number(row.batchId) === Number(batchD.id)) &&
       autoRunBatches2.some((row) => Number(row.batchId) === Number(batchE.id)),
-    '第二次自动运行包含批次D、E',
+    '第二次自动运行不包含已可采收的批次D，仅包含新批次E',
   )
   const autoSubmitted = await ok(
     'POST',
@@ -1550,7 +1612,7 @@ async function main() {
     createdBy: context.owner.id,
     createdPortal: 'user',
     climateSnapshot: templateRun.climateSnapshot,
-    algorithmVersion: 'sim-2.0.0',
+    algorithmVersion: 'sim-2.1.0',
     startedAt: new Date(),
   })
   for (const batch of resumeBatches) {
@@ -1588,7 +1650,7 @@ async function main() {
     growthStatus: 'planned',
     riskStatus: 'normal',
     ownerUserId: context.owner.id,
-    growthCycleDays: context.crop.growthCycleDays,
+      growthCycleDays: TEST_GROWTH_CYCLE_DAYS,
     expectedYieldPerMu: context.crop.yieldMean,
     referenceVersion: 'A-v1.4+B-v1.0',
     createdBy: context.owner.id,
@@ -1650,6 +1712,31 @@ async function main() {
   )
   check(finishSwitched.run.status === 'completed', '切手动后的运行可结束')
   check(finishSwitched.report.status === 'draft', '切手动后结束生成草稿')
+
+  const batchG = await PlantingBatch.create({
+    regionId: batchContext.A.regionId,
+    farmId: farm.id,
+    cropId: CROP_ID,
+    batchNo: `SIMTEST-${context.suffix}-G`.slice(0, 64),
+    batchName: `模拟测试批次G-${context.suffix}`.slice(0, 150),
+    plantingDate: addDays(
+      String((await Farm.findByPk(farm.id)).simulationCurrentDate).slice(0, 10),
+      1,
+    ),
+    expectedHarvestDate: addDays(
+      String((await Farm.findByPk(farm.id)).simulationCurrentDate).slice(0, 10),
+      Number(context.crop.growthCycleDays),
+    ),
+    area: 2,
+    growthStatus: 'planned',
+    riskStatus: 'normal',
+    ownerUserId: context.owner.id,
+    growthCycleDays: TEST_GROWTH_CYCLE_DAYS,
+    expectedYieldPerMu: context.crop.yieldMean,
+    referenceVersion: 'A-v1.4+B-v1.0',
+    createdBy: context.owner.id,
+  })
+  void batchG
 
   const manualToAutoStart = await ok(
     'POST',

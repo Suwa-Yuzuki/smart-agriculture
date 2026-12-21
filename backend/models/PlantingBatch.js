@@ -12,7 +12,7 @@ module.exports = (sequelize, DataTypes) =>
       expectedHarvestDate: { type: DataTypes.DATEONLY, allowNull: false },
       area: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
       growthStatus: {
-        type: DataTypes.ENUM('planned', 'growing', 'harvested'),
+        type: DataTypes.ENUM('planned', 'growing', 'harvestable', 'harvested'),
         allowNull: false,
         defaultValue: 'planned',
       },

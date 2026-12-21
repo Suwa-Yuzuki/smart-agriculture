@@ -71,6 +71,7 @@ function serializeWarning(row, extra = {}) {
     batchId: plain.batchId == null ? null : Number(plain.batchId),
     warningType: plain.warningType,
     hazardType: plain.hazardType || null,
+    hazardLabel: plain.hazardType ? engine.HAZARD_LABELS[plain.hazardType] || null : null,
     metric: plain.metric || null,
     direction: plain.direction || null,
     eventDate: toDateOnly(plain.eventDate),
@@ -86,6 +87,11 @@ function serializeWarning(row, extra = {}) {
     handledAt: iso(plain.handledAt),
     handlingAction: plain.handlingAction || null,
     affectsYield: boolFlag(plain.affectsYield),
+    suggestion: engine.warningSuggestion({
+      warningType: plain.warningType,
+      hazardType: plain.hazardType,
+      metric: plain.metric,
+    }),
     reminderCount: Number(plain.reminderCount || 0),
     lastRemindedAt: iso(plain.lastRemindedAt),
     lastRemindedBy: plain.lastRemindedBy == null ? null : Number(plain.lastRemindedBy),
@@ -104,7 +110,7 @@ function assertEnumFilter(value, allowed, label) {
 }
 
 async function listWarnings(query = {}, user) {
-  const { page, pageSize, offset, limit } = parsePagination(query)
+  const { page, pageSize, offset, limit } = parsePagination(query, { maxPageSize: 500 })
   const empty = { list: [], total: 0, page, pageSize }
   const config = await configService.getSystemConfigs()
   const reminderHours = Math.max(1, Number(config.warningReminderHours) || 48)
@@ -447,11 +453,7 @@ function normalizeHandlePayload(body, warning) {
     }
   }
   if (!text) {
-    throw new AppError(
-      40001,
-      decision === 'handle' ? '处理预警时必须填写处理措施 action' : '标记不处理时必须填写原因 reason',
-      400,
-    )
+    text = decision === 'handle' ? '已按预警建议采取处理措施' : '用户选择忽略预警'
   }
   if (text.length > 500) {
     throw new AppError(40001, '处理说明不能超过 500 个字符', 400)
@@ -460,7 +462,7 @@ function normalizeHandlePayload(body, warning) {
   if (payload.affectsYield !== undefined && payload.affectsYield !== null) {
     affectsYield = parseBooleanInput(payload.affectsYield, 'affectsYield')
   }
-  if (affectsYield === null) affectsYield = decision === 'unhandle'
+  if (affectsYield === null) affectsYield = true
   return { decision, text, affectsYield }
 }
 
@@ -487,15 +489,26 @@ async function handleWarning(warningIdInput, payload, user, options = {}) {
     const farm = await Farm.findByPk(warning.farmId, { transaction })
     if (!farm) throw new AppError(40401, '农场不存在', 404)
     scopeService.ensureOwnerOrAdmin(user, farm.ownerUserId, '无权处理该预警')
-    if (warning.status !== 'pending') {
-      throw new AppError(
-        40901,
-        warning.status === 'handled'
-          ? '该预警已处理，不能重复处理'
-          : '该预警已标记为不处理，不能重复处理',
-        409,
-        { status: warning.status },
-      )
+    if (warning.status === 'handled') {
+      throw new AppError(40901, '该预警已处理，不能重复处理', 409, {
+        status: warning.status,
+      })
+    }
+    if (warning.status === 'unhandled') {
+      const canReopen =
+        warning.warningType === 'natural_hazard' &&
+        run &&
+        ['running', 'paused'].includes(run.status) &&
+        run.currentDate &&
+        toDateOnly(run.currentDate) < toDateOnly(warning.eventDate)
+      if (!canReopen) {
+        throw new AppError(
+          40901,
+          '该预警已标记为不处理，且当前已不能重新处理',
+          409,
+          { status: warning.status },
+        )
+      }
     }
     const actorId = currentUserId(user)
     const now = new Date()
@@ -512,7 +525,7 @@ async function handleWarning(warningIdInput, payload, user, options = {}) {
       { transaction },
     )
     let risk = null
-    if (run && run.status === 'running' && warning.batchId != null) {
+    if (run && ['running', 'paused'].includes(run.status) && warning.batchId != null) {
       risk = await runService.recalculateBatchRiskAfterWarningChange({
         run,
         batchId: warning.batchId,

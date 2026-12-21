@@ -1,5 +1,5 @@
 -- =====================================================================
--- 智慧农业信息管理平台 2.0 数据库一键初始化脚本（结构 + RBAC/配置 + A/B/气候种子）
+-- 智慧农业信息管理平台 2.1 数据库一键初始化脚本（结构 + RBAC/配置 + A/B/气候种子）
 -- 目标库：smart_agriculture_v2（不删除、不修改旧库 smart_agriculture）
 -- 生成时间：2026-12-20 13:58:00
 -- 组成：database/schema_v2.sql + database/seeds/seed_rbac.sql + database/seeds/seed_reference.sql
@@ -7,7 +7,7 @@
 -- 可重复执行：CREATE TABLE IF NOT EXISTS + 自然键 upsert + 推荐关系清空重灌。
 -- =====================================================================
 -- =====================================================================
--- 智慧农业信息管理平台 2.0 数据库结构（32 张业务表）
+-- 智慧农业信息管理平台 2.1 数据库结构（32 张业务表）
 -- 依据：《智慧农业信息管理平台-概要设计说明书-v2.0》第 4 章
 -- 目标：MySQL 8.0+ / InnoDB / utf8mb4 / utf8mb4_0900_ai_ci
 -- 说明：
@@ -454,17 +454,23 @@ CREATE TABLE IF NOT EXISTS `simulation_config_metrics` (
 
 CREATE TABLE IF NOT EXISTS `simulation_detectors` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '侦测器ID',
-  `config_region_id` BIGINT UNSIGNED NOT NULL COMMENT '配置区域快照ID',
+  `config_version_id` BIGINT UNSIGNED NOT NULL COMMENT '配置版本ID',
+  `config_region_id` BIGINT UNSIGNED NULL COMMENT '配置区域快照ID（外部气候侦测器为空）',
+  `detector_scope` ENUM('region','external') NOT NULL DEFAULT 'region' COMMENT '侦测范围（区域/外部气候）',
   `detector_code` VARCHAR(50) NOT NULL COMMENT '侦测器编码',
   `name` VARCHAR(100) NOT NULL COMMENT '侦测器名称',
-  `metric_key` VARCHAR(30) NOT NULL COMMENT '探测指标',
+  `metric_key` VARCHAR(30) NULL COMMENT '探测指标（2.1起为空表示全部指标）',
   `status` ENUM('active','disabled') NOT NULL DEFAULT 'active' COMMENT '状态',
   `remark` VARCHAR(255) NULL COMMENT '备注',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_simulation_detectors_region_code` (`config_region_id`,`detector_code`),
+  UNIQUE KEY `uk_simulation_detectors_region` (`config_region_id`),
+  KEY `idx_simulation_detectors_version_scope` (`config_version_id`,`detector_scope`),
   KEY `idx_simulation_detectors_metric` (`metric_key`),
+  CONSTRAINT `fk_simulation_detectors_version` FOREIGN KEY (`config_version_id`) REFERENCES `farm_config_versions` (`id`)
+    ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `fk_simulation_detectors_region` FOREIGN KEY (`config_region_id`) REFERENCES `farm_config_regions` (`id`)
     ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='模拟侦测器（逻辑对象，不代表硬件）';
@@ -479,7 +485,7 @@ CREATE TABLE IF NOT EXISTS `planting_batches` (
   `planting_date` DATE NOT NULL COMMENT '种植日期',
   `expected_harvest_date` DATE NOT NULL COMMENT '预计采收日期',
   `area` DECIMAL(12,2) NOT NULL COMMENT '面积（亩）',
-  `growth_status` ENUM('planned','growing','harvested') NOT NULL DEFAULT 'planned' COMMENT '生长状态',
+  `growth_status` ENUM('planned','growing','harvestable','harvested') NOT NULL DEFAULT 'planned' COMMENT '生长状态',
   `risk_status` ENUM('normal','warning','affected') NOT NULL DEFAULT 'normal' COMMENT '风险状态',
   `owner_user_id` BIGINT UNSIGNED NOT NULL COMMENT '负责人',
   `growth_cycle_days` INT UNSIGNED NOT NULL COMMENT '生长周期快照（天）',
@@ -520,7 +526,8 @@ CREATE TABLE IF NOT EXISTS `farming_records` (
   `amount_per_mu` DECIMAL(12,2) NULL COMMENT '亩用量',
   `amount_unit` VARCHAR(20) NOT NULL DEFAULT 'kg/亩' COMMENT '用量单位',
   `source_template_id` BIGINT UNSIGNED NULL COMMENT '来源模板ID',
-  `source_type` ENUM('template','manual') NOT NULL DEFAULT 'manual' COMMENT '来源类型',
+  `source_type` ENUM('template','manual','simulation') NOT NULL DEFAULT 'manual' COMMENT '来源类型',
+  `simulation_run_id` BIGINT UNSIGNED NULL COMMENT '模拟自动填报来源运行ID',
   `status` ENUM('planned','done') NOT NULL DEFAULT 'done' COMMENT '状态',
   `remark` VARCHAR(500) NULL COMMENT '备注',
   `reference_version` VARCHAR(50) NULL COMMENT 'B版本',
@@ -532,6 +539,7 @@ CREATE TABLE IF NOT EXISTS `farming_records` (
   KEY `idx_farming_records_type_date` (`operation_type`,`operation_date`),
   KEY `idx_farming_records_template` (`source_template_id`),
   KEY `idx_farming_records_created_by` (`created_by`),
+  KEY `idx_farming_records_simulation_run` (`simulation_run_id`),
   CONSTRAINT `fk_farming_records_batch` FOREIGN KEY (`batch_id`) REFERENCES `planting_batches` (`id`)
     ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_farming_records_template` FOREIGN KEY (`source_template_id`) REFERENCES `crop_operation_templates` (`id`)
@@ -563,7 +571,7 @@ CREATE TABLE IF NOT EXISTS `simulation_runs` (
   `random_seed` INT UNSIGNED NOT NULL COMMENT '随机种子',
   `duration_days` INT UNSIGNED NULL COMMENT '自动模式目标天数',
   `progress_days` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '已推进天数',
-  `status` ENUM('running','completed','voided') NOT NULL DEFAULT 'running' COMMENT '状态',
+  `status` ENUM('running','paused','completed','voided') NOT NULL DEFAULT 'running' COMMENT '状态',
   `created_by` BIGINT UNSIGNED NOT NULL COMMENT '发起人',
   `created_portal` ENUM('user','admin') NOT NULL DEFAULT 'user' COMMENT '发起入口',
   `climate_snapshot` JSON NULL COMMENT '城市气候快照',
@@ -626,7 +634,7 @@ CREATE TABLE IF NOT EXISTS `simulation_run_batches` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '运行批次结果ID',
   `run_id` BIGINT UNSIGNED NOT NULL COMMENT '模拟运行ID',
   `batch_id` BIGINT UNSIGNED NOT NULL COMMENT '批次ID',
-  `growth_status` ENUM('planned','growing','harvested') NOT NULL COMMENT '生长状态快照',
+  `growth_status` ENUM('planned','growing','harvestable','harvested') NOT NULL COMMENT '生长状态快照',
   `risk_status` ENUM('normal','warning','affected') NOT NULL COMMENT '风险状态快照',
   `expected_harvest_date` DATE NOT NULL COMMENT '预计采收日期快照',
   `area` DECIMAL(12,2) NOT NULL COMMENT '面积快照（亩）',
@@ -763,7 +771,7 @@ CREATE TABLE IF NOT EXISTS `environment_observations` (
 
 CREATE TABLE IF NOT EXISTS `approval_requests` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '审批请求ID',
-  `request_type` ENUM('farm_application','farm_config','report_review') NOT NULL COMMENT '审批类型',
+  `request_type` ENUM('farm_application','farm_config','simulation_approval','report_review') NOT NULL COMMENT '审批类型',
   `target_type` ENUM('farm','farm_config_version','simulation_report') NOT NULL COMMENT '目标类型（多态，无外键）',
   `target_id` BIGINT UNSIGNED NOT NULL COMMENT '目标ID',
   `farm_id` BIGINT UNSIGNED NULL COMMENT '农场ID',
@@ -773,6 +781,7 @@ CREATE TABLE IF NOT EXISTS `approval_requests` (
   `reviewed_by` BIGINT UNSIGNED NULL COMMENT '审核人',
   `reviewed_at` DATETIME NULL COMMENT '审核时间',
   `comment` VARCHAR(1000) NULL COMMENT '审核意见/驳回原因',
+  `fingerprint` VARCHAR(64) NULL COMMENT '模拟前置审批时的区域种植方案指纹',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -807,7 +816,7 @@ CREATE TABLE IF NOT EXISTS `notifications` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='个人通知';
 
 -- =====================================================================
--- 智慧农业信息管理平台 2.0 RBAC、内置用户与系统配置种子
+-- 智慧农业信息管理平台 2.1 RBAC、内置用户与系统配置种子
 -- 生成脚本：database/seeds/build_seeds.py（可重复执行）
 -- 内置角色：admin（全部权限）、user（用户端菜单+普通用户API）
 -- 初始用户：admin / Admin@123456（must_change_password=1）；user1 / User@123456
@@ -951,7 +960,7 @@ DELETE rp FROM `role_permissions` rp JOIN `roles` r ON r.`id` = rp.`role_id` WHE
 INSERT INTO `role_permissions` (`role_id`,`permission_id`,`created_at`) SELECT r.`id`, p.`id`, CURRENT_TIMESTAMP FROM `roles` r CROSS JOIN `permissions` p WHERE r.`code` = 'admin';
 INSERT INTO `role_permissions` (`role_id`,`permission_id`,`created_at`) SELECT r.`id`, p.`id`, CURRENT_TIMESTAMP FROM `roles` r JOIN `permissions` p WHERE r.`code` = 'user' AND p.`code` IN ('user:dashboard','user:simulation','user:farms','user:sim-config','user:batches','user:farming','user:environment','user:warnings','user:reports','user:statistics','user:notifications','user:crops','user:profile','farm:view','farm:create','farm:update','farm:submit','region:manage','farm-config:submit','batch:view','batch:manage','farming:view','farming:manage','harvest:view','harvest:manage','simulation:view','simulation:start','simulation:advance','simulation:finish','simulation:replay','warning:view','warning:handle','report:view','report:edit','report:submit','statistics:view','crop:view','climate:view','profile:view','profile:update','profile:password','dashboard:view','notification:view');
 
--- 6. 系统配置（2.0 键；不再保留 v1 采样周期/模拟开关）
+-- 6. 系统配置（2.1 键；不再保留 v1 采样周期/模拟开关）
 DELETE FROM `system_configs` WHERE `config_key` IN ('simulation_enabled','sampling_interval_seconds');
 DROP TEMPORARY TABLE IF EXISTS `_seed_system_configs`;
 
@@ -961,8 +970,10 @@ INSERT INTO `_seed_system_configs` (`config_key`,`config_value`,`description`) V
 ('warning_reminder_hours','48','预警催办等待时限（小时），默认48'),
 ('env_warning_consecutive_days','3','环境指标连续越限达到该天数后生成阈值预警'),
 ('yield_fluctuation_pct','10','无未处理减产预警时，产量在预计值上下的浮动比例（%）'),
+('handled_loss_min_pct','10','处理预警后单批最小减产比例（%）'),
+('handled_loss_max_pct','30','处理预警后单批最大减产比例（%）'),
 ('unhandled_loss_min_pct','50','存在未处理且影响产量的预警时单批最小减产比例（%）'),
-('unhandled_loss_max_pct','60','存在未处理且影响产量的预警时单批最大减产比例（%）'),
+('unhandled_loss_max_pct','70','存在未处理且影响产量的预警时单批最大减产比例（%）'),
 ('auto_handling_probability_pct','50','自动模式中新预警被随机判定为已处理的概率（%）'),
 ('single_active_batch_enforced','true','为 true 时同一区域只允许一个未采收活动批次'),
 ('generic_variety_terms','地方品种、早熟类型、中熟类型、晚熟类型、早熟品种、中熟品种、晚熟品种、鲜食品种、加工品种、糖用类型','品种泛化词集合，顿号分隔');
@@ -975,7 +986,7 @@ DROP TEMPORARY TABLE IF EXISTS `_seed_system_configs`;
 COMMIT;
 
 -- =====================================================================
--- 智慧农业信息管理平台 2.0 参考数据种子（文档A v1.4 / 文档B v1.0）
+-- 智慧农业信息管理平台 2.1 参考数据种子（文档A v1.4 / 文档B v1.0）
 -- 生成脚本：database/seeds/build_seeds.py（可重复执行）
 -- A：100分类、1000作物、12000适种条件、通用+城市推荐方式、29城市四季气候/灾害
 -- B：1000作物四类农事模板（8039条，播种量空缺、除草0 kg/亩）

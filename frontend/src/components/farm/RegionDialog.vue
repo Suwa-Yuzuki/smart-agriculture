@@ -106,7 +106,7 @@
 
       <div v-if="!region && selectedCrop" class="preview-box">
         <div>
-          <span>显示名预览</span>
+          <span>显示名预览（区号按创建顺序追加）</span>
           <strong>{{ displayPreview }}</strong>
         </div>
         <el-alert
@@ -117,7 +117,8 @@
           :title="`“${selectedCrop.variety}”为泛化品种词，不进入显示名；保存后卡片将显示泛化警告。`"
         />
         <p class="field-hint">
-          最终显示名由服务端生成：同一农场重复选择相同作物时按 [A区]、[B区]… 顺延。
+          最终显示名由服务端生成：无论作物是否重复，区域都会按创建顺序统一追加 [A区]、[B区]、[C区]……；
+          泛化品种词不进入标题。
         </p>
       </div>
     </el-form>
@@ -288,11 +289,10 @@ async function save() {
     let data
     if (editing.value) {
       data = await farmRegionsApi.updateFarmRegion(props.region.id, payload)
-      ElMessage.success('区域已更新，将生成新的配置版本')
+      ElMessage.success('区域已更新')
     } else {
       data = await farmRegionsApi.createFarmRegion(props.farmId, payload)
-      const name = data?.displayName || data?.region?.displayName
-      ElMessage.success(name ? `区域“${name}”已创建` : '区域已创建')
+      ElMessage.success('区域已保存')
     }
     emit('saved', data)
     close()

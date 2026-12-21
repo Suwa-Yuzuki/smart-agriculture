@@ -82,7 +82,7 @@
         <div>
           <strong>审批记录</strong>
           <small>
-            农场申请与配置版本可直接通过/驳回；报告审核涉及采收冲突处理，请前往“模拟报告审核”页处理。驳回/作废必须填写原因。
+            农场申请与模拟审批可直接通过/驳回；报告审核涉及采收冲突处理，请前往“模拟报告审核”页处理。驳回/作废必须填写原因。
           </small>
         </div>
         <el-tag type="info" effect="plain">共 {{ total }} 条</el-tag>
@@ -225,6 +225,26 @@
             </el-descriptions>
           </template>
 
+          <template v-if="detail.requestType === 'simulation_approval' && simulationPlanRegions.length">
+            <div class="section-title">区域与种植方式</div>
+            <el-table :data="simulationPlanRegions" size="small" border>
+              <el-table-column label="区域" min-width="130" prop="displayName" />
+              <el-table-column label="作物" min-width="100">
+                <template #default="{ row }">
+                  {{ row.cropName || '-' }}
+                </template>
+              </el-table-column>
+              <el-table-column label="面积（亩）" width="90">
+                <template #default="{ row }">{{ formatNumber(row.area) }}</template>
+              </el-table-column>
+              <el-table-column label="种植方式" width="140">
+                <template #default="{ row }">
+                  {{ row.plantingMethodLabel || plantingMethodLabel(row.plantingMethod) }}
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+
           <template v-if="detailHistory.length > 0">
             <div class="section-title">历史审核记录</div>
             <el-timeline>
@@ -275,8 +295,8 @@
           </el-radio-group>
           <p class="field-hint">
             {{
-              reviewTarget?.requestType === 'farm_config'
-                ? '通过后该版本成为当前生效配置版本并解锁模拟；驳回后保留上一生效版本但不可开始模拟。'
+              reviewTarget?.requestType === 'simulation_approval'
+                ? '通过后该农场的模拟前置审批生效，可开始时间模拟；驳回后调整区域种植方式后可重新提交。'
                 : '通过后农场可新增区域、批次并开始模拟；驳回后申请人修改后可重新提交。'
             }}
           </p>
@@ -317,7 +337,7 @@ import {
   approvalTypeLabel,
   approvalTypeTag,
   approvalStatusLabel,
-  configStatusLabel,
+  plantingMethodLabel,
   reportStatusLabel,
 } from '@/utils/v2'
 import { getSocket } from '@/utils/socket'
@@ -339,7 +359,8 @@ const filters = reactive({
 })
 const farmOptions = ref([])
 const userOptions = ref([])
-const productCounts = reactive({ farm_application: 0, farm_config: 0, report_review: 0 })
+const productCounts = reactive({ farm_application: 0, simulation_approval: 0, report_review: 0 })
+let countsFromList = false
 
 const detailVisible = ref(false)
 const detailLoading = ref(false)
@@ -358,9 +379,36 @@ const canReview = computed(
 
 const countCards = [
   { type: 'farm_application', label: '农场申请' },
-  { type: 'farm_config', label: '配置版本' },
+  { type: 'simulation_approval', label: '模拟审批' },
   { type: 'report_review', label: '报告审核' },
 ]
+
+function applyPendingCounts(counts, data) {
+  if (!counts || typeof counts !== 'object') return false
+  const byType = counts.pendingRequestByType || counts.pendingByType || counts
+  let applied = false
+  countCards.forEach((card) => {
+    let value =
+      byType[card.type] ??
+      counts[card.type] ??
+      counts[`pending_${card.type}`] ??
+      counts[`pending${card.type}`]
+    if (
+      (value === undefined || value === null) &&
+      card.type === 'simulation_approval'
+    ) {
+      value =
+        counts.pendingSimulationApprovalCount ??
+        data?.pendingSimulationApprovalCount ??
+        data?.approvals?.pendingSimulationApprovalCount
+    }
+    if (value !== undefined && value !== null) {
+      productCounts[card.type] = Number(value) || 0
+      applied = true
+    }
+  })
+  return applied
+}
 
 const detailTarget = computed(() => {
   const raw = detail.value
@@ -384,14 +432,17 @@ const detailTargetRows = computed(() => {
     push('气候场景', target.climateName || target.climateLocationName)
     push('状态', target.status === 'disabled' ? '停用' : target.status === 'active' ? '启用' : target.status)
     push('简介', target.description, 2)
-  } else if (detail.value?.requestType === 'farm_config') {
-    push('版本号', target.versionNo !== undefined ? `v${target.versionNo}` : undefined)
-    push('版本状态', configStatusLabel(target.status))
-    push('农场', target.farmName || detail.value?.farmName)
+  } else if (detail.value?.requestType === 'simulation_approval') {
+    push('农场名称', target.farmName || target.name || farmNameOf(detail.value))
+    push('农场状态', target.status === 'disabled' ? '停用' : target.status === 'active' ? '启用' : target.status)
+    push('总面积（亩）', target.totalArea !== undefined ? formatNumber(target.totalArea) : undefined)
+    push('负责人', target.ownerName || target.ownerRealName || target.ownerUserId)
     push('气候场景', target.climateName || target.climateLocationName)
-    push('区域数', target.regionCount ?? target.regions?.length)
+    push('区域', target.regionDisplayName || target.regionName)
+    push('种植方式', target.plantingMethod ? plantingMethodLabel(target.plantingMethod) : undefined)
+    push('区域数', target.regionCount ?? target.regionsCount ?? target.regions?.length)
     push('提交时间', target.submittedAt ? formatDateTimeShort(target.submittedAt) : undefined)
-    push('版本说明', target.description || target.reviewComment, 2)
+    push('说明', target.description || target.reviewComment, 2)
   } else if (detail.value?.requestType === 'report_review') {
     push('报告编号', target.reportNo)
     push('报告状态', reportStatusLabel(target.status))
@@ -410,6 +461,11 @@ const detailTargetRows = computed(() => {
   return rows
 })
 
+const simulationPlanRegions = computed(() => {
+  const target = detailTarget.value
+  return listOf(target?.regions || detail.value?.regions)
+})
+
 const detailHistory = computed(() => {
   const raw = detail.value
   if (!raw) return []
@@ -418,8 +474,9 @@ const detailHistory = computed(() => {
 
 function targetTypeLabel(type) {
   if (type === 'farm') return '农场'
-  if (type === 'farm_config_version') return '配置版本'
+  if (type === 'farm_config_version') return '唯一配置'
   if (type === 'simulation_report') return '模拟报告'
+  if (type === 'simulation' || type === 'simulation_run') return '模拟运行'
   return type || '-'
 }
 
@@ -428,7 +485,9 @@ function farmNameOf(row) {
     row?.farm?.name ||
     row?.farmName ||
     row?.target?.farmName ||
-    (row?.requestType === 'farm_application' ? row?.target?.name : '') ||
+    (['farm_application', 'simulation_approval'].includes(row?.requestType)
+      ? row?.target?.name
+      : '') ||
     '-'
   )
 }
@@ -462,10 +521,9 @@ function targetName(row) {
   if (type === 'farm_application') {
     return target.name || row.targetName || farmNameOf(row) || `农场#${row.targetId ?? '-'}`
   }
-  if (type === 'farm_config') {
-    const farm = target.farmName || farmNameOf(row)
-    const versionNo = target.versionNo !== undefined ? `v${target.versionNo}` : `#${row.targetId ?? '-'}`
-    return `${farm && farm !== '-' ? farm : '农场'} · 配置版本${versionNo}`
+  if (type === 'simulation_approval') {
+    const farmName = target.farmName || target.name || farmNameOf(row)
+    return farmName && farmName !== '-' ? farmName : `农场#${row.targetId ?? '-'}`
   }
   if (type === 'report_review') {
     return target.reportNo || row.targetName || row.reportNo || `报告#${row.targetId ?? '-'}`
@@ -494,17 +552,7 @@ async function loadApprovals() {
     approvals.value = page.list
     total.value = page.total
     const counts = data?.counts || data?.pendingCounts || data?.stats
-    if (counts && typeof counts === 'object') {
-      const byType = counts.pendingByType || counts
-      countCards.forEach((card) => {
-        const value =
-          byType[card.type] ??
-          counts[card.type] ??
-          counts[`pending_${card.type}`] ??
-          counts[`pending${card.type}`]
-        if (value !== undefined) productCounts[card.type] = Number(value) || 0
-      })
-    }
+    countsFromList = applyPendingCounts(counts, data)
   } catch (error) {
     ElMessage.error(error.message || '加载审批列表失败')
   } finally {
@@ -513,6 +561,7 @@ async function loadApprovals() {
 }
 
 async function loadPendingCounts() {
+  if (countsFromList) return
   try {
     const results = await Promise.all(
       countCards.map((card) =>
@@ -528,6 +577,11 @@ async function loadPendingCounts() {
   } catch {
     // 统计失败不影响审批列表展示。
   }
+}
+
+async function refreshApprovalsAndCounts() {
+  await loadApprovals()
+  if (!countsFromList) await loadPendingCounts()
 }
 
 async function loadOptions() {
@@ -613,7 +667,7 @@ async function submitReview() {
     })
     ElMessage.success(reviewForm.decision === 'approve' ? '审批已通过' : '审批已驳回')
     reviewVisible.value = false
-    await Promise.all([loadApprovals(), loadPendingCounts()])
+    await refreshApprovalsAndCounts()
     if (detailVisible.value && detail.value?.id === reviewTarget.value.id) {
       await loadDetail(reviewTarget.value.id)
     }
@@ -636,15 +690,14 @@ function scheduleRealtimeRefresh() {
   if (reloadTimer) return
   reloadTimer = setTimeout(() => {
     reloadTimer = null
-    loadApprovals()
-    loadPendingCounts()
+    refreshApprovalsAndCounts()
   }, 400)
 }
 
 onMounted(async () => {
   if (route.query.type) filters.requestType = String(route.query.type)
   if (route.query.status) filters.status = String(route.query.status)
-  await Promise.all([loadApprovals(), loadPendingCounts(), loadOptions()])
+  await Promise.all([refreshApprovalsAndCounts(), loadOptions()])
   socket = getSocket()
   if (socket) {
     socket.on('approval:update', scheduleRealtimeRefresh)

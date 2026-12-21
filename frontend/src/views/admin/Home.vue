@@ -318,10 +318,11 @@ const cards = computed(() => {
     data.pendingFarmApplicationCount ??
     data.approvals?.pendingFarmApplicationCount ??
     0
-  const pendingConfig =
-    data.pendingConfigApprovalCount ??
-    data.pendingConfigVersionCount ??
-    data.approvals?.pendingConfigVersionCount ??
+  const pendingSimulation =
+    data.pendingSimulationApprovalCount ??
+    data.approvals?.pendingRequestByType?.simulation_approval ??
+    data.approvals?.pendingSimulationApprovalCount ??
+    data.pendingSimulationCount ??
     0
   const pendingReport = data.pendingReportReviewCount ?? 0
   const totalYield =
@@ -344,10 +345,10 @@ const cards = computed(() => {
       to: '/admin/approvals?type=farm_application&status=pending',
     },
     {
-      label: '待审批配置版本',
-      value: pendingConfig,
-      alert: Number(pendingConfig || 0) > 0,
-      to: '/admin/approvals?type=farm_config&status=pending',
+      label: '待审批模拟审批',
+      value: pendingSimulation,
+      alert: Number(pendingSimulation || 0) > 0,
+      to: '/admin/approvals?type=simulation_approval&status=pending',
     },
     {
       label: '待审核报告',
@@ -399,12 +400,13 @@ const approvalChips = computed(() => {
         0,
     },
     {
-      type: 'farm_config',
-      label: '配置版本',
+      type: 'simulation_approval',
+      label: '模拟审批',
       tagType: 'warning',
-      count: pickCount('farm_config', 'farmConfig', 'pendingConfigApprovalCount') ||
-        overview.value?.pendingConfigVersionCount ||
-        overview.value?.pendingConfigApprovalCount ||
+      count: pickCount('simulation_approval', 'simulationApproval', 'pendingSimulationApprovalCount') ||
+        overview.value?.pendingSimulationApprovalCount ||
+        overview.value?.approvals?.pendingRequestByType?.simulation_approval ||
+        overview.value?.approvals?.pendingSimulationApprovalCount ||
         0,
     },
     {
@@ -423,14 +425,14 @@ const quickEntries = computed(() => {
     {
       path: '/admin/approvals',
       title: '审批中心',
-      desc: '农场申请、配置版本与报告审核',
+      desc: '农场申请、模拟审批与报告审核',
       icon: Finished,
       permissions: ['admin:approvals', 'approval:view'],
     },
     {
       path: '/admin/farms',
       title: '农场管理',
-      desc: '全部农场、配置版本与启停',
+      desc: '全部农场、唯一配置与启停',
       icon: MapLocation,
       permissions: ['admin:farms', 'farm:view'],
     },

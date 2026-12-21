@@ -15,10 +15,11 @@ module.exports = (sequelize, DataTypes) =>
       amountUnit: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'kg/亩' },
       sourceTemplateId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       sourceType: {
-        type: DataTypes.ENUM('template', 'manual'),
+        type: DataTypes.ENUM('template', 'manual', 'simulation'),
         allowNull: false,
         defaultValue: 'manual',
       },
+      simulationRunId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       status: {
         type: DataTypes.ENUM('planned', 'done'),
         allowNull: false,

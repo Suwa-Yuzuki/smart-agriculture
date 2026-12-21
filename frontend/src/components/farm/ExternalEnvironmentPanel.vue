@@ -56,9 +56,10 @@
 
       <p class="climate-note">
         外部环境与城市灾害概率由时间推进按季节读取，不在此重复录入；人工气候干预种植与无土栽培不受外部环境及城市灾害影响，设施栽培仍受其影响。
+        外部环境与设施环境需完成相应模拟侦测器配置后才能监测；露天种植直接使用外部气候侦测器。
       </p>
     </template>
-    <el-empty v-else-if="!loading" description="当前配置版本尚未关联气候场景" :image-size="72" />
+    <el-empty v-else-if="!loading" description="当前农场尚未关联气候场景" :image-size="72" />
   </div>
 </template>
 
