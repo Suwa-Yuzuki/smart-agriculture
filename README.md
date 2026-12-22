@@ -1,5 +1,27 @@
 # 智慧农业信息管理平台 V2.2
 
+## Windows 一键启动
+
+1. 下载 [Windows x64 便携总包](https://github.com/Suwa-Yuzuki/smart-agriculture/releases/download/V2.2.1/SmartAgriculture-Windows-x64.zip)，完整解压到可写目录。
+2. 双击 `SmartAgriculture/Start.bat`，等待浏览器打开。首次自动建立数据库。用户端和管理端的实际地址显示在启动窗口中。
+3. 普通用户为 `user1`，初始密码为 `User@123456`。管理员为 `admin`，初始密码为 `Admin@123456`，首次登录需修改。使用后回到启动窗口按回车键停止。
+
+适用 Windows 10/11 x64，包含前端、后端、Node.js 和独立 MySQL，仅监听本机回环地址。若系统缺少 [Microsoft VC++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)，请先安装。每次自动分配端口，无需输入电脑原有的 MySQL 密码。首次仅导入基础资料，重启沿用 `%LOCALAPPDATA%\SmartAgriculture\v2`。停止程序后可备份整个目录，内含密钥，请勿对外发送。
+
+GitHub Packages 中的同一份 ZIP 为 OCI 文件包，可用 `oras pull ghcr.io/suwa-yuzuki/smart-agriculture:v2.2.1` 获取。双击运行只需要上面的 ZIP，无需 Docker。GitHub 自动生成的 Source code 压缩包用于开发，未包含运行时。
+
+### 重新构建便携包
+
+在 Windows x64 的 PowerShell 7 中准备 Node.js 26.15.0、对应的 LICENSE 文件和 MySQL Community Server 26.10.0 ZIP 解压目录，让 `node.exe`、`mysqld.exe` 位于 PATH。输出目录须为新目录。验证脚本在临时用户目录中测试首次初始化、两个登录入口、作物数据和重启持久化。
+
+```powershell
+./packaging/windows/build.ps1 -Output D:\AgriBuild -NodeLicense D:\node-LICENSE
+Expand-Archive D:\AgriBuild\SmartAgriculture-Windows-x64.zip D:\AgriCheck
+node packaging/windows/check.cjs D:\AgriCheck\SmartAgriculture
+```
+
+以下为开发版的配置与运行说明。
+
 基于 Vue 3 与 Node.js 的智慧农业信息管理平台（专科毕业设计）。2.0 版本从“设备定时采样 + 阈值预警”重构为“农场配置版本 → 批次与农事 → 按日时间推进 → 自然/阈值预警 → 模拟报告审核 → 自动采收与统计”的完整业务闭环，包含用户端与管理端两个入口。
 
 ## V2.2 更新

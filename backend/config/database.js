@@ -18,6 +18,7 @@ const sequelize = new Sequelize(
       underscored: true,
     },
     dialectOptions: {
+      ...(process.env.DB_SERVER_PUBLIC_KEY ? { serverPublicKey: process.env.DB_SERVER_PUBLIC_KEY } : {}),
       charset: 'utf8mb4',
       decimalNumbers: true,
     },
