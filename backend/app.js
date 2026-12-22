@@ -12,6 +12,7 @@ const accessLogService = require('./services/accessLogService')
 require('./models')
 
 const app = express()
+const APP_VERSION = require('./package.json').version
 
 app.set('trust proxy', 'loopback')
 
@@ -38,6 +39,8 @@ app.get('/api/health', async (_req, res) => {
     res.json({
       code: 0,
       message: 'success',
+      app: 'smart-agriculture',
+      version: APP_VERSION,
       data: {
         status: 'ok',
         database: 'connected',
@@ -48,6 +51,8 @@ app.get('/api/health', async (_req, res) => {
     res.status(503).json({
       code: 50000,
       message: '数据库连接不可用',
+      app: 'smart-agriculture',
+      version: APP_VERSION,
       data: null,
     })
   }

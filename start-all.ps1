@@ -9,6 +9,13 @@ $script:BackendOutLog = Join-Path $script:BackendDir 'logs\launcher-backend.out.
 $script:BackendErrLog = Join-Path $script:BackendDir 'logs\launcher-backend.err.log'
 $script:FrontendOutLog = Join-Path $script:FrontendDir 'logs\launcher-frontend.out.log'
 $script:FrontendErrLog = Join-Path $script:FrontendDir 'logs\launcher-frontend.err.log'
+$script:DefaultBackendPort = 3000
+$script:DefaultFrontendPort = 5173
+$script:BackendPort = $script:DefaultBackendPort
+$script:FrontendPort = $script:DefaultFrontendPort
+$script:BackendExisting = $false
+$script:FrontendExisting = $false
+$script:PortResolutionNotes = @()
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -50,6 +57,128 @@ function Test-PortListening {
         return $false
     } catch {
         return $false
+    }
+}
+
+function Test-PortBindable {
+    param([int]$Port)
+    $listener = $null
+    try {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $Port)
+        $listener.Start()
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($listener) {
+            try { $listener.Stop() } catch {}
+        }
+    }
+}
+
+function Get-FreeServicePort {
+    param(
+        [int]$StartPort,
+        [int]$MaxOffset = 200
+    )
+    for ($candidate = $StartPort + 1; $candidate -le $StartPort + $MaxOffset; $candidate++) {
+        if (-not (Test-PortListening -Port $candidate) -and (Test-PortBindable -Port $candidate)) {
+            return $candidate
+        }
+    }
+    return $null
+}
+
+function Get-HttpText {
+    param(
+        [string]$Url,
+        [int]$TimeoutMs = 1500
+    )
+    $response = $null
+    $reader = $null
+    try {
+        $request = [System.Net.HttpWebRequest]::Create($Url)
+        $request.Method = 'GET'
+        $request.Timeout = $TimeoutMs
+        $request.ReadWriteTimeout = $TimeoutMs
+        $request.KeepAlive = $false
+        $request.Proxy = $null
+        try {
+            $response = $request.GetResponse()
+        } catch [System.Net.WebException] {
+            if ($_.Exception.Response) { $response = $_.Exception.Response } else { return $null }
+        }
+        $stream = $response.GetResponseStream()
+        if (-not $stream) { return $null }
+        $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+        return $reader.ReadToEnd()
+    } catch {
+        return $null
+    } finally {
+        if ($reader) { try { $reader.Dispose() } catch {} }
+        if ($response) { try { $response.Close() } catch {} }
+    }
+}
+
+function Test-OwnBackend {
+    param([int]$Port)
+    $text = Get-HttpText -Url "http://127.0.0.1:$Port/api/health" -TimeoutMs 1500
+    if (-not $text) { return $false }
+    if ($text -match '"app"\s*:\s*"smart-agriculture"') { return $true }
+    try {
+        $payload = $text | ConvertFrom-Json
+        return ([bool]$payload.data -and $payload.data.status -eq 'ok' -and $payload.data.database -eq 'connected')
+    } catch {
+        return $false
+    }
+}
+
+function Test-OwnFrontend {
+    param([int]$Port)
+    $text = Get-HttpText -Url "http://127.0.0.1:$Port/" -TimeoutMs 1500
+    if (-not $text) { return $false }
+    return ($text -match '智慧农业信息管理平台')
+}
+
+function Resolve-ServicePorts {
+    $script:BackendPort = $script:DefaultBackendPort
+    $script:FrontendPort = $script:DefaultFrontendPort
+    $script:BackendExisting = $false
+    $script:FrontendExisting = $false
+    $script:PortResolutionNotes = @()
+
+    $backendOwn = Test-OwnBackend -Port $script:DefaultBackendPort
+    $frontendOwn = Test-OwnFrontend -Port $script:DefaultFrontendPort
+
+    if ($backendOwn) {
+        $script:BackendExisting = $true
+    } elseif (Test-PortListening -Port $script:DefaultBackendPort) {
+        $next = Get-FreeServicePort -StartPort $script:DefaultBackendPort
+        if (-not $next) {
+            throw "后端默认端口 $($script:DefaultBackendPort) 被占用，且在后续 200 个端口中没有可用端口。请先释放端口后重试。"
+        }
+        $script:BackendPort = $next
+        $script:PortResolutionNotes += "后端端口 $($script:DefaultBackendPort) 被其他程序占用，已自动改用端口 $next。"
+    }
+
+    if ($frontendOwn -and $backendOwn) {
+        $script:FrontendExisting = $true
+    } else {
+        if ($frontendOwn) {
+            $next = Get-FreeServicePort -StartPort $script:DefaultFrontendPort
+            if (-not $next) {
+                throw "前端默认端口 $($script:DefaultFrontendPort) 被旧前端占用，且在后续 200 个端口中没有可用端口。请先释放端口后重试。"
+            }
+            $script:FrontendPort = $next
+            $script:PortResolutionNotes += "端口 $($script:DefaultFrontendPort) 上有旧前端仍在运行，但后端无法复用，本次前端自动改用端口 $next。"
+        } elseif (Test-PortListening -Port $script:DefaultFrontendPort) {
+            $next = Get-FreeServicePort -StartPort $script:DefaultFrontendPort
+            if (-not $next) {
+                throw "前端默认端口 $($script:DefaultFrontendPort) 被占用，且在后续 200 个端口中没有可用端口。请先释放端口后重试。"
+            }
+            $script:FrontendPort = $next
+            $script:PortResolutionNotes += "前端端口 $($script:DefaultFrontendPort) 被其他程序占用，已自动改用端口 $next。"
+        }
     }
 }
 
@@ -95,7 +224,7 @@ function Test-WebsiteTabOpen {
     try {
         foreach ($connection in [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpConnections()) {
             if (
-                $connection.LocalEndPoint.Port -eq 5173 -and
+                $connection.LocalEndPoint.Port -eq $script:FrontendPort -and
                 $connection.State -eq [System.Net.NetworkInformation.TcpState]::Established
             ) {
                 return $true
@@ -154,17 +283,17 @@ function Get-BackendCorsOrigins {
             }
         }
     }
-    foreach ($item in @('http://localhost:5173', 'http://127.0.0.1:5173')) {
+    foreach ($item in @("http://localhost:$($script:FrontendPort)", "http://127.0.0.1:$($script:FrontendPort)")) {
         [void]$origins.Add($item)
     }
     if ($script:LanIp) {
-        [void]$origins.Add("http://$($script:LanIp):5173")
+        [void]$origins.Add("http://$($script:LanIp):$($script:FrontendPort)")
     }
     return (($origins | Select-Object -Unique) -join ',')
 }
 
 function Test-LanFirewallRule {
-    $ruleName = 'name=SmartAgriculture2.0-LAN-5173'
+    $ruleName = "name=SmartAgriculture2.0-LAN-$($script:FrontendPort)"
     try {
         $output = & netsh.exe advfirewall firewall show rule $ruleName 2>$null
         if ($LASTEXITCODE -ne 0) { return $false }
@@ -177,8 +306,8 @@ function Test-LanFirewallRule {
 function Add-LanFirewallRuleElevated {
     $argumentList = @(
         'advfirewall', 'firewall', 'add', 'rule',
-        'name=SmartAgriculture2.0-LAN-5173',
-        'dir=in', 'action=allow', 'protocol=TCP', 'localport=5173',
+        "name=SmartAgriculture2.0-LAN-$($script:FrontendPort)",
+        'dir=in', 'action=allow', 'protocol=TCP', "localport=$($script:FrontendPort)",
         'profile=private,domain', 'remoteip=localsubnet', 'enable=yes'
     )
     try {
@@ -196,7 +325,7 @@ function Confirm-LanFirewallRule {
     if (-not $script:LanIp) { return $false }
     if ($Prompt) {
         $answer = [System.Windows.Forms.MessageBox]::Show(
-            "同一网络下的设备访问网站，需要 Windows 防火墙放行 TCP 5173（仅本地子网）。`r`n`r`n是否现在请求管理员权限添加这条规则？",
+            "同一网络下的设备访问网站，需要 Windows 防火墙放行 TCP $($script:FrontendPort)（仅本地子网）。`r`n`r`n是否现在请求管理员权限添加这条规则？",
             '局域网访问配置',
             [System.Windows.Forms.MessageBoxButtons]::YesNo,
             [System.Windows.Forms.MessageBoxIcon]::Question
@@ -212,10 +341,10 @@ function Update-LanFirewallLabel {
         $script:FirewallLabel.Text = '未检测到可用的局域网 IP。'
         $script:FirewallLabel.ForeColor = $script:ColorMuted
     } elseif (Test-LanFirewallRule) {
-        $script:FirewallLabel.Text = '局域网防火墙：TCP 5173 已放行（专用/域网络，仅本地子网）。'
+        $script:FirewallLabel.Text = ('局域网防火墙：TCP {0} 已放行（专用/域网络，仅本地子网）。' -f $script:FrontendPort)
         $script:FirewallLabel.ForeColor = $script:ColorRunning
     } else {
-        $script:FirewallLabel.Text = '局域网防火墙：TCP 5173 未放行；点击“局域网访问”可请求管理员授权。'
+        $script:FirewallLabel.Text = ('局域网防火墙：TCP {0} 未放行；点击“局域网访问”可请求管理员授权。' -f $script:FrontendPort)
         $script:FirewallLabel.ForeColor = $script:ColorWarning
     }
 }
@@ -362,51 +491,53 @@ function Update-ServiceStatus {
         if ($script:ReadyCheckCounter -lt 5) { return }
         $script:ReadyCheckCounter = 0
     }
-    $backendUp = Test-PortListening -Port 3000
-    $frontendUp = Test-PortListening -Port 5173
+    $backendUp = Test-PortListening -Port $script:BackendPort
+    $frontendUp = Test-PortListening -Port $script:FrontendPort
+    $backendPortText = if ($script:BackendPort -ne $script:DefaultBackendPort) { "，端口 $($script:BackendPort)" } else { '' }
+    $frontendPortText = if ($script:FrontendPort -ne $script:DefaultFrontendPort) { "，端口 $($script:FrontendPort)" } else { '' }
 
     if ($script:BackendFailShown) {
         Set-StatusLabel $script:BackendStatusLabel '● 后端：启动失败' $script:ColorError
     } elseif ($backendUp) {
         if ($script:BackendManaged) {
-            Set-StatusLabel $script:BackendStatusLabel '● 后端：运行中（本次启动）' $script:ColorRunning
+            Set-StatusLabel $script:BackendStatusLabel "● 后端：运行中（本次启动$backendPortText）" $script:ColorRunning
         } else {
-            Set-StatusLabel $script:BackendStatusLabel '● 后端：运行中（已有服务）' $script:ColorRunning
+            Set-StatusLabel $script:BackendStatusLabel "● 后端：运行中（已有服务$backendPortText）" $script:ColorRunning
         }
     } elseif ($script:BackendProcess -and (Test-ProcessExited $script:BackendProcess)) {
         $script:BackendFailShown = $true
         Set-StatusLabel $script:BackendStatusLabel '● 后端：启动失败' $script:ColorError
         Show-ProcessFailure -Name '后端' -OutLog $script:BackendOutLog -ErrLog $script:BackendErrLog
     } elseif ($script:BackendManaged) {
-        Set-StatusLabel $script:BackendStatusLabel '● 后端：启动中...' $script:ColorStarting
+        Set-StatusLabel $script:BackendStatusLabel "● 后端：启动中$backendPortText..." $script:ColorStarting
     } else {
-        Set-StatusLabel $script:BackendStatusLabel '● 后端：未运行' $script:ColorWarning
+        Set-StatusLabel $script:BackendStatusLabel "● 后端：未运行$backendPortText" $script:ColorWarning
     }
 
     if ($script:FrontendFailShown) {
         Set-StatusLabel $script:FrontendStatusLabel '● 前端：启动失败' $script:ColorError
     } elseif ($frontendUp) {
-        if (Test-LanListening -Port 5173) {
-            Set-StatusLabel $script:FrontendStatusLabel '● 前端：运行中（支持局域网）' $script:ColorRunning
+        if (Test-LanListening -Port $script:FrontendPort) {
+            Set-StatusLabel $script:FrontendStatusLabel "● 前端：运行中（支持局域网$frontendPortText）" $script:ColorRunning
         } else {
-            Set-StatusLabel $script:FrontendStatusLabel '● 前端：运行中（仅本机）' $script:ColorWarning
+            Set-StatusLabel $script:FrontendStatusLabel "● 前端：运行中（仅本机$frontendPortText）" $script:ColorWarning
         }
     } elseif ($script:FrontendProcess -and (Test-ProcessExited $script:FrontendProcess)) {
         $script:FrontendFailShown = $true
         Set-StatusLabel $script:FrontendStatusLabel '● 前端：启动失败' $script:ColorError
         Show-ProcessFailure -Name '前端' -OutLog $script:FrontendOutLog -ErrLog $script:FrontendErrLog
     } elseif ($script:FrontendManaged) {
-        Set-StatusLabel $script:FrontendStatusLabel '● 前端：启动中...' $script:ColorStarting
+        Set-StatusLabel $script:FrontendStatusLabel "● 前端：启动中$frontendPortText..." $script:ColorStarting
     } else {
-        Set-StatusLabel $script:FrontendStatusLabel '● 前端：未运行' $script:ColorWarning
+        Set-StatusLabel $script:FrontendStatusLabel "● 前端：未运行$frontendPortText" $script:ColorWarning
     }
 
     if ($backendUp -and $frontendUp -and -not $script:ReadyHandled) {
         $script:ReadyHandled = $true
         $script:ReadyCheckCounter = 0
-        if (Test-LanListening -Port 5173) {
+        if (Test-LanListening -Port $script:FrontendPort) {
             $script:LanUrlLabel.Text = if ($script:LanIp) {
-                "局域网访问   http://$($script:LanIp):5173/login  （同一网络设备可访问）"
+                "局域网访问   http://$($script:LanIp):$($script:FrontendPort)/login  （同一网络设备可访问）"
             } else {
                 '局域网访问   未检测到可用的局域网 IP'
             }
@@ -414,10 +545,10 @@ function Update-ServiceStatus {
             $script:LanUrlLabel.Text = '局域网访问   当前前端仅监听本机，局域网设备暂不可访问'
             $script:LanUrlLabel.ForeColor = $script:ColorWarning
         }
-        Set-ActionButtonEnabled -Button $script:OpenLanButton -Enabled ([bool]$script:LanIp -and (Test-LanListening -Port 5173))
+        Set-ActionButtonEnabled -Button $script:OpenLanButton -Enabled ([bool]$script:LanIp -and (Test-LanListening -Port $script:FrontendPort))
         if (-not $script:FirewallChecked) {
             $script:FirewallChecked = $true
-            if (-not $script:NoFirewall -and (Test-LanListening -Port 5173)) {
+            if (-not $script:NoFirewall -and (Test-LanListening -Port $script:FrontendPort)) {
                 [void](Confirm-LanFirewallRule -Prompt)
             }
             Update-LanFirewallLabel
@@ -478,41 +609,55 @@ function Start-ProjectServices {
         # The timer will start after the services are launched.
     }
 
-    if (Test-PortListening -Port 3000) {
+    $backendPortText = if ($script:BackendPort -ne $script:DefaultBackendPort) { "，端口 $($script:BackendPort)" } else { '' }
+    $frontendPortText = if ($script:FrontendPort -ne $script:DefaultFrontendPort) { "，端口 $($script:FrontendPort)" } else { '' }
+
+    if (Test-PortListening -Port $script:BackendPort) {
         if (-not ($script:BackendProcess -and -not (Test-ProcessExited $script:BackendProcess))) {
             $script:BackendManaged = $false
             $script:BackendProcess = $null
         }
-        Set-StatusLabel $script:BackendStatusLabel '● 后端：运行中（已有服务）' $script:ColorRunning
+        Set-StatusLabel $script:BackendStatusLabel "● 后端：运行中（已有服务$backendPortText）" $script:ColorRunning
     } else {
         if ($script:BackendProcess -and -not (Test-ProcessExited $script:BackendProcess)) {
             Set-StatusLabel $script:BackendStatusLabel '● 后端：启动中...' $script:ColorStarting
         } else {
             $env:CORS_ORIGIN = Get-BackendCorsOrigins
-            $script:BackendProcess = Start-Process -FilePath $nodePath -ArgumentList @('server.js') `
-                -WorkingDirectory $script:BackendDir -WindowStyle Hidden -PassThru `
-                -RedirectStandardOutput $script:BackendOutLog -RedirectStandardError $script:BackendErrLog
+            $previousPort = $env:PORT
+            try {
+                $env:PORT = [string]$script:BackendPort
+                $script:BackendProcess = Start-Process -FilePath $nodePath -ArgumentList @('server.js') `
+                    -WorkingDirectory $script:BackendDir -WindowStyle Hidden -PassThru `
+                    -RedirectStandardOutput $script:BackendOutLog -RedirectStandardError $script:BackendErrLog
+            } finally {
+                if ($null -eq $previousPort) {
+                    Remove-Item Env:PORT -ErrorAction SilentlyContinue
+                } else {
+                    $env:PORT = $previousPort
+                }
+            }
             $script:BackendManaged = $true
             Set-StatusLabel $script:BackendStatusLabel '● 后端：启动中...' $script:ColorStarting
         }
     }
 
-    if (Test-PortListening -Port 5173) {
+    if (Test-PortListening -Port $script:FrontendPort) {
         if (-not ($script:FrontendProcess -and -not (Test-ProcessExited $script:FrontendProcess))) {
             $script:FrontendManaged = $false
             $script:FrontendProcess = $null
         }
-        if (Test-LanListening -Port 5173) {
-            Set-StatusLabel $script:FrontendStatusLabel '● 前端：运行中（支持局域网）' $script:ColorRunning
+        if (Test-LanListening -Port $script:FrontendPort) {
+            Set-StatusLabel $script:FrontendStatusLabel "● 前端：运行中（支持局域网$frontendPortText）" $script:ColorRunning
         } else {
-            Set-StatusLabel $script:FrontendStatusLabel '● 前端：运行中（仅本机）' $script:ColorWarning
+            Set-StatusLabel $script:FrontendStatusLabel "● 前端：运行中（仅本机$frontendPortText）" $script:ColorWarning
         }
     } else {
         if ($script:FrontendProcess -and -not (Test-ProcessExited $script:FrontendProcess)) {
             Set-StatusLabel $script:FrontendStatusLabel '● 前端：启动中...' $script:ColorStarting
         } else {
+            $env:SMART_AGRI_BACKEND_PORT = [string]$script:BackendPort
             $script:FrontendProcess = Start-Process -FilePath $nodePath `
-                -ArgumentList @('node_modules\vite\bin\vite.js', '--host', '0.0.0.0') `
+                -ArgumentList @('node_modules\vite\bin\vite.js', '--host', '0.0.0.0', '--port', [string]$script:FrontendPort) `
                 -WorkingDirectory $script:FrontendDir -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput $script:FrontendOutLog -RedirectStandardError $script:FrontendErrLog
             $script:FrontendManaged = $true
@@ -526,10 +671,14 @@ function Start-ProjectServices {
     )
     Set-ActionButtonEnabled -Button $script:StopServicesButton -Enabled $canStop
     if ($script:BackendManaged -or $script:FrontendManaged) {
-        $script:ManagedNoteLabel.Text = '本窗口托管本次启动的服务：关闭窗口会停止它们；绿色“运行中”表示服务可用。'
+        $note = '本窗口托管本次启动的服务：关闭窗口会停止它们；绿色“运行中”表示服务可用。'
     } else {
-        $script:ManagedNoteLabel.Text = '检测到已有服务正在运行；本窗口仅显示状态与接口日志，关闭窗口不会停止已有服务。'
+        $note = '检测到已有服务正在运行；本窗口仅显示状态与接口日志，关闭窗口不会停止已有服务。'
     }
+    if ($script:PortResolutionNotes.Count -gt 0) {
+        $note = "$($script:PortResolutionNotes -join ' ') $note"
+    }
+    $script:ManagedNoteLabel.Text = $note
 }
 
 function New-HeaderButton {
@@ -567,11 +716,12 @@ function Set-ActionButtonEnabled {
 
 try {
     $script:LanIp = Get-LanIPv4
-    $script:LocalUserUrl = 'http://127.0.0.1:5173/login'
-    $script:LocalAdminUrl = 'http://127.0.0.1:5173/admin/login'
-    $script:LocalApiUrl = 'http://127.0.0.1:3000/api/health'
-    $script:LanUserUrl = if ($script:LanIp) { "http://$($script:LanIp):5173/login" } else { $null }
-    $script:LanAdminUrl = if ($script:LanIp) { "http://$($script:LanIp):5173/admin/login" } else { $null }
+    Resolve-ServicePorts
+    $script:LocalUserUrl = "http://127.0.0.1:$($script:FrontendPort)/login"
+    $script:LocalAdminUrl = "http://127.0.0.1:$($script:FrontendPort)/admin/login"
+    $script:LocalApiUrl = "http://127.0.0.1:$($script:BackendPort)/api/health"
+    $script:LanUserUrl = if ($script:LanIp) { "http://$($script:LanIp):$($script:FrontendPort)/login" } else { $null }
+    $script:LanAdminUrl = if ($script:LanIp) { "http://$($script:LanIp):$($script:FrontendPort)/admin/login" } else { $null }
 
     $script:LogOffset = 0
     $script:LogInitialized = $false
@@ -669,7 +819,7 @@ try {
 
     $script:LanUrlLabel = New-Object System.Windows.Forms.Label
     $script:LanUrlLabel.Text = if ($script:LanIp) {
-        "局域网访问   http://$($script:LanIp):5173/login  （同一网络设备可访问）"
+        "局域网访问   http://$($script:LanIp):$($script:FrontendPort)/login  （同一网络设备可访问）"
     } else {
         '局域网访问   未检测到可用的局域网 IP'
     }
@@ -782,7 +932,7 @@ try {
     })
     $script:OpenLanButton.Add_Click({
         if ($script:LanUserUrl) {
-            if (Test-LanListening -Port 5173) {
+        if (Test-LanListening -Port $script:FrontendPort) {
                 if (-not $script:NoFirewall -and -not (Test-LanFirewallRule)) {
                     [void](Confirm-LanFirewallRule -Prompt)
                 }
@@ -822,15 +972,15 @@ try {
         $script:FrontendFailShown = $false
         Set-ActionButtonEnabled -Button $script:StopServicesButton -Enabled $false
         Set-ActionButtonEnabled -Button $script:StartServicesButton -Enabled $true
-        $backendStillUp = Test-PortListening -Port 3000
-        $frontendStillUp = Test-PortListening -Port 5173
+        $backendStillUp = Test-PortListening -Port $script:BackendPort
+        $frontendStillUp = Test-PortListening -Port $script:FrontendPort
         if ($backendStillUp) {
             Set-StatusLabel $script:BackendStatusLabel '● 后端：运行中（已有服务）' $script:ColorRunning
         } else {
             Set-StatusLabel $script:BackendStatusLabel '● 后端：已停止' $script:ColorInactive
         }
         if ($frontendStillUp) {
-            if (Test-LanListening -Port 5173) {
+        if (Test-LanListening -Port $script:FrontendPort) {
                 Set-StatusLabel $script:FrontendStatusLabel '● 前端：运行中（已有服务）' $script:ColorRunning
             } else {
                 Set-StatusLabel $script:FrontendStatusLabel '● 前端：运行中（已有服务，仅本机）' $script:ColorWarning
@@ -838,7 +988,7 @@ try {
         } else {
             Set-StatusLabel $script:FrontendStatusLabel '● 前端：已停止' $script:ColorInactive
         }
-        Set-ActionButtonEnabled -Button $script:OpenLanButton -Enabled ([bool]$script:LanIp -and $frontendStillUp -and (Test-LanListening -Port 5173))
+        Set-ActionButtonEnabled -Button $script:OpenLanButton -Enabled ([bool]$script:LanIp -and $frontendStillUp -and (Test-LanListening -Port $script:FrontendPort))
         if ($backendStillUp -or $frontendStillUp) {
             $script:ManagedNoteLabel.Text = '本次启动的服务已停止；仍有外部服务在运行，可点击“启动服务”补启动缺少的服务。'
         } else {
