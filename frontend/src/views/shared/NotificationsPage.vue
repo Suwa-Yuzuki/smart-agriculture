@@ -4,7 +4,9 @@
       <div class="head-row">
         <div>
           <strong>通知消息</strong>
-          <small>当前未读 <b>{{ unreadCount }}</b> 条；通知由审批、报告、预警催办等业务事件生成，仅本人可见。</small>
+          <small
+            >你有 <b>{{ unreadCount }}</b> 条未读消息</small
+          >
         </div>
         <div class="head-actions">
           <el-button :loading="loading" size="small" @click="refresh">刷新</el-button>
@@ -51,7 +53,9 @@
             class="notice-item"
             :class="{ unread: !item.readAt }"
           >
-            <span class="dot" />
+            <el-icon class="notice-icon"
+              ><Message v-if="!item.readAt" /><DocumentChecked v-else
+            /></el-icon>
             <div class="notice-main">
               <div class="notice-title">
                 <el-tag :type="notificationTypeTag(item.type)" size="small" effect="plain">
@@ -101,6 +105,7 @@
 </template>
 
 <script setup>
+import {Message,DocumentChecked} from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -355,20 +360,19 @@ onBeforeUnmount(() => {
   border-bottom: none;
 }
 
-.dot {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-top: 8px;
+.notice-icon {
+  flex: none;
+  font-size: 18px;
+  background: #f3f6f8;
+  color: #667985;
   border-radius: 50%;
-  background: #cfdcd3;
+  width: 36px;
+  height: 36px;
 }
-
-.notice-item.unread .dot {
-  background: #c5533e;
-  box-shadow: 0 0 0 3px rgba(197, 83, 62, 0.12);
+.unread .notice-icon {
+  color: #006754;
+  background: #cef1e7;
 }
-
 .notice-main {
   flex: 1;
   min-width: 0;
@@ -399,7 +403,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  color: #93a299;
+  color: #6b7984;
   font-size: 12px;
 }
 

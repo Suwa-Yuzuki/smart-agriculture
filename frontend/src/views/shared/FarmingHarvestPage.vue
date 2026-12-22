@@ -3,95 +3,106 @@
     <el-card shadow="never" class="page-card">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="农事记录" name="farming">
-          <div class="toolbar-left">
-            <el-select
-              v-model="farmingFilters.farmId"
-              clearable
-              filterable
-              placeholder="农场"
-              class="filter-select"
-            >
-              <el-option v-for="farm in farmOptions" :key="farm.id" :label="farm.name" :value="farm.id" />
-            </el-select>
-            <el-input
-              v-model="farmingFilters.keyword"
-              clearable
-              placeholder="内容 / 物料关键字"
-              class="keyword-input"
-              @keyup.enter="searchFarming"
-            >
-              <template #prefix><el-icon><Search /></el-icon></template>
-            </el-input>
-            <el-select
-              v-model="farmingFilters.batchId"
-              clearable
-              filterable
-              placeholder="种植批次"
-              class="batch-select"
-            >
-              <el-option
-                v-for="batch in batchOptions"
-                :key="batch.id"
-                :label="batchLabel(batch)"
-                :value="batch.id"
+          <details class="record-filters" open>
+            <summary>筛选记录</summary>
+            <div class="toolbar-left">
+              <el-select
+                v-model="farmingFilters.farmId"
+                clearable
+                filterable
+                placeholder="农场"
+                class="filter-select"
+              >
+                <el-option
+                  v-for="farm in farmOptions"
+                  :key="farm.id"
+                  :label="farm.name"
+                  :value="farm.id"
+                />
+              </el-select>
+              <el-input
+                v-model="farmingFilters.keyword"
+                clearable
+                placeholder="内容 / 物料关键字"
+                class="keyword-input"
+                @keyup.enter="searchFarming"
+              >
+                <template #prefix
+                  ><el-icon><Search /></el-icon
+                ></template>
+              </el-input>
+              <el-select
+                v-model="farmingFilters.batchId"
+                clearable
+                filterable
+                placeholder="种植批次"
+                class="batch-select"
+              >
+                <el-option
+                  v-for="batch in batchOptions"
+                  :key="batch.id"
+                  :label="batchLabel(batch)"
+                  :value="batch.id"
+                />
+              </el-select>
+              <el-select
+                v-model="farmingFilters.operationType"
+                clearable
+                placeholder="农事类型"
+                class="filter-select"
+              >
+                <el-option
+                  v-for="option in FARMING_OPERATION_OPTIONS"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+              <el-select
+                v-model="farmingFilters.status"
+                clearable
+                placeholder="状态"
+                class="filter-select"
+              >
+                <el-option
+                  v-for="option in FARMING_STATUS_OPTIONS"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+              <el-select
+                v-model="farmingFilters.operatorUserId"
+                clearable
+                filterable
+                placeholder="作业人"
+                class="filter-select"
+              >
+                <el-option
+                  v-for="user in userOptions"
+                  :key="user.id"
+                  :label="`${user.name}（${user.username}）`"
+                  :value="user.id"
+                />
+              </el-select>
+              <el-date-picker
+                v-model="farmingFilters.dateRange"
+                type="daterange"
+                value-format="YYYY-MM-DD"
+                format="YYYY-MM-DD"
+                range-separator="至"
+                start-placeholder="作业开始日期"
+                end-placeholder="作业结束日期"
+                unlink-panels
+                class="date-range"
               />
-            </el-select>
-            <el-select
-              v-model="farmingFilters.operationType"
-              clearable
-              placeholder="农事类型"
-              class="filter-select"
-            >
-              <el-option
-                v-for="option in FARMING_OPERATION_OPTIONS"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              />
-            </el-select>
-            <el-select
-              v-model="farmingFilters.status"
-              clearable
-              placeholder="状态"
-              class="filter-select"
-            >
-              <el-option
-                v-for="option in FARMING_STATUS_OPTIONS"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              />
-            </el-select>
-            <el-select
-              v-model="farmingFilters.operatorUserId"
-              clearable
-              filterable
-              placeholder="作业人"
-              class="filter-select"
-            >
-              <el-option
-                v-for="user in userOptions"
-                :key="user.id"
-                :label="`${user.name}（${user.username}）`"
-                :value="user.id"
-              />
-            </el-select>
-            <el-date-picker
-              v-model="farmingFilters.dateRange"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              format="YYYY-MM-DD"
-              range-separator="至"
-              start-placeholder="作业开始日期"
-              end-placeholder="作业结束日期"
-              unlink-panels
-              class="date-range"
-            />
-            <el-button type="primary" @click="searchFarming">查询</el-button>
-            <el-button @click="resetFarming">重置</el-button>
-          </div>
+              <el-button type="primary" @click="searchFarming">查询</el-button>
+              <el-button @click="resetFarming">重置</el-button>
+            </div>
+          </details>
 
           <el-table
+            scrollbar-always-on
             v-loading="farmingLoading"
             :data="farmingRecords"
             stripe
@@ -138,64 +149,74 @@
             />
           </div>
           <p class="page-tip">
-            新增农事记录入口位于农场详情的区域卡片操作栏；列表按“作业日期 + 种植批次”摘要展示，点击“查看详情”可查看并编辑完整记录。模拟推进到文档B作业日时自动填报的记录会标记为“模拟自动填报”。本页不提供新增按钮。
+            新增农事记录入口位于农场详情的区域卡片操作栏；列表按“作业日期 +
+            种植批次”摘要展示，点击“查看详情”可查看并编辑完整记录。模拟推进到文档B作业日时自动填报的记录会标记为“模拟自动填报”。本页不提供新增按钮。
           </p>
         </el-tab-pane>
 
         <el-tab-pane label="采收记录" name="harvest">
-          <div class="toolbar-left">
-            <el-select
-              v-model="harvestFilters.farmId"
-              clearable
-              filterable
-              placeholder="农场"
-              class="filter-select"
-            >
-              <el-option v-for="farm in farmOptions" :key="farm.id" :label="farm.name" :value="farm.id" />
-            </el-select>
-            <el-select
-              v-model="harvestFilters.batchId"
-              clearable
-              filterable
-              placeholder="种植批次"
-              class="batch-select"
-            >
-              <el-option
-                v-for="batch in batchOptions"
-                :key="batch.id"
-                :label="batchLabel(batch)"
-                :value="batch.id"
+          <details class="record-filters" open>
+            <summary>筛选记录</summary>
+            <div class="toolbar-left">
+              <el-select
+                v-model="harvestFilters.farmId"
+                clearable
+                filterable
+                placeholder="农场"
+                class="filter-select"
+              >
+                <el-option
+                  v-for="farm in farmOptions"
+                  :key="farm.id"
+                  :label="farm.name"
+                  :value="farm.id"
+                />
+              </el-select>
+              <el-select
+                v-model="harvestFilters.batchId"
+                clearable
+                filterable
+                placeholder="种植批次"
+                class="batch-select"
+              >
+                <el-option
+                  v-for="batch in batchOptions"
+                  :key="batch.id"
+                  :label="batchLabel(batch)"
+                  :value="batch.id"
+                />
+              </el-select>
+              <el-select
+                v-model="harvestFilters.source"
+                clearable
+                placeholder="采收来源"
+                class="filter-select"
+              >
+                <el-option
+                  v-for="option in HARVEST_SOURCE_OPTIONS"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+              <el-date-picker
+                v-model="harvestFilters.dateRange"
+                type="daterange"
+                value-format="YYYY-MM-DD"
+                format="YYYY-MM-DD"
+                range-separator="至"
+                start-placeholder="采收开始日期"
+                end-placeholder="采收结束日期"
+                unlink-panels
+                class="date-range"
               />
-            </el-select>
-            <el-select
-              v-model="harvestFilters.source"
-              clearable
-              placeholder="采收来源"
-              class="filter-select"
-            >
-              <el-option
-                v-for="option in HARVEST_SOURCE_OPTIONS"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              />
-            </el-select>
-            <el-date-picker
-              v-model="harvestFilters.dateRange"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              format="YYYY-MM-DD"
-              range-separator="至"
-              start-placeholder="采收开始日期"
-              end-placeholder="采收结束日期"
-              unlink-panels
-              class="date-range"
-            />
-            <el-button type="primary" @click="searchHarvest">查询</el-button>
-            <el-button @click="resetHarvest">重置</el-button>
-          </div>
+              <el-button type="primary" @click="searchHarvest">查询</el-button>
+              <el-button @click="resetHarvest">重置</el-button>
+            </div>
+          </details>
 
           <el-table
+            scrollbar-always-on
             v-loading="harvestLoading"
             :data="harvestRecords"
             stripe
@@ -219,7 +240,9 @@
               <template #default="{ row }">{{ formatNumber(row.yield) }}</template>
             </el-table-column>
             <el-table-column label="采收人" width="105">
-              <template #default="{ row }">{{ row.harvesterName || row.harvesterRealName || '-' }}</template>
+              <template #default="{ row }">{{
+                row.harvesterName || row.harvesterRealName || '-'
+              }}</template>
             </el-table-column>
             <el-table-column label="来源" width="105">
               <template #default="{ row }">
@@ -243,10 +266,20 @@
               <template #default="{ row }">
                 <div class="row-actions">
                   <template v-if="row.source !== 'simulation'">
-                    <el-button v-if="canManageHarvest" link type="primary" @click="editHarvest(row)">
+                    <el-button
+                      v-if="canManageHarvest"
+                      link
+                      type="primary"
+                      @click="editHarvest(row)"
+                    >
                       编辑
                     </el-button>
-                    <el-button v-if="canManageHarvest" link type="danger" @click="deleteHarvest(row)">
+                    <el-button
+                      v-if="canManageHarvest"
+                      link
+                      type="danger"
+                      @click="deleteHarvest(row)"
+                    >
                       删除
                     </el-button>
                   </template>
@@ -292,12 +325,7 @@
       @saved="loadHarvest"
     />
 
-    <el-dialog
-      v-model="farmingDetailVisible"
-      title="农事记录详情"
-      width="720px"
-      destroy-on-close
-    >
+    <el-dialog v-model="farmingDetailVisible" title="农事记录详情" width="720px" destroy-on-close>
       <template v-if="farmingDetail">
         <div class="record-head">
           <div class="cell-stack">

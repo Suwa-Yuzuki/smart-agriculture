@@ -36,7 +36,8 @@
     </el-card>
 
     <el-card shadow="never" class="page-card">
-      <el-table v-loading="loading" :data="roles" stripe>
+      <div class="records-title"><strong>角色列表</strong><span>共 {{roles.length}} 条</span></div>
+<el-table scrollbar-always-on v-loading="loading" :data="roles" stripe>
         <el-table-column prop="name" label="角色名称" min-width="140" />
         <el-table-column label="角色编码" min-width="150">
           <template #default="{ row }">

@@ -1,14 +1,15 @@
 <template>
-  <AuthShell
-    :badge="isAdmin ? '管理端入口' : '用户端入口'"
-    :heading="isAdmin ? '管理端登录' : '用户登录'"
-    :subtitle="
-      isAdmin
-        ? '登录后审核农场申请、模拟审批与模拟报告，管理用户与角色权限。首次登录需修改初始密码。'
-        : '登录后管理农场与区域、开展种植模拟、处理预警并提交模拟报告。'
-    "
-  >
+  <AuthShell heading="欢迎回来">
+    <nav aria-label="登录入口">
+      <router-link to="/login"
+        ><el-icon><User /></el-icon>用户登录</router-link
+      >
+      <router-link to="/admin/login"
+        ><el-icon><Key /></el-icon>管理员登录</router-link
+      >
+    </nav>
     <el-form
+      hide-required-asterisk
       ref="formRef"
       :model="form"
       :rules="rules"
@@ -39,11 +40,8 @@
       </el-button>
     </el-form>
 
-    <div class="auth-links">
-      <router-link v-if="!isAdmin" to="/register">没有账号？立即注册</router-link>
-      <router-link :to="isAdmin ? '/login' : '/admin/login'">
-        {{ isAdmin ? '返回用户端登录' : '管理端登录' }}
-      </router-link>
+    <div v-if="!isAdmin" class="auth-links">
+      还没有账号？<router-link to="/register">立即注册</router-link>
     </div>
     <p v-if="isAdmin" class="login-tip">系统管理员账号首次登录后会被要求修改密码。</p>
   </AuthShell>
@@ -53,7 +51,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Lock, User } from '@element-plus/icons-vue'
+import { Key, Lock, User } from '@element-plus/icons-vue'
 import AuthShell from '@/components/AuthShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -109,37 +107,33 @@ async function handleLogin() {
 </script>
 
 <style scoped>
-.submit-button {
-  width: 100%;
-  height: 44px;
-  margin-top: 6px;
-  font-weight: 600;
-  letter-spacing: 1px;
+nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #f1f4f5;
+  padding: 4px;
+  border-radius: 11px;
+  margin-bottom: 26px;
 }
-
-.auth-links {
+nav a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 22px;
-  font-size: 13px;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 0;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #626f75;
 }
-
-.auth-links a {
-  color: #2f7d4f;
-  text-decoration: none;
+nav .router-link-active {
+  background: #fff;
+  color: var(--el-color-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 5px #16292516;
 }
-
-.auth-links a:hover {
-  color: #1e5f41;
-  text-decoration: underline;
-}
-
 .login-tip {
-  margin: 16px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: #97a59c;
+  color: #687875;
+  font-size: 13px;
+  margin: 20px 0 0;
 }
 </style>

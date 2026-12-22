@@ -1,6 +1,6 @@
 <template>
   <div class="page-stack">
-    <el-card shadow="never" class="page-card">
+    <FilterPanel title="批次筛选" :filters="filters">
       <div class="toolbar">
         <div class="toolbar-left">
           <el-input
@@ -10,7 +10,9 @@
             class="keyword-input"
             @keyup.enter="handleSearch"
           >
-            <template #prefix><el-icon><Search /></el-icon></template>
+            <template #prefix
+              ><el-icon><Search /></el-icon
+            ></template>
           </el-input>
           <el-select
             v-model="filters.farmId"
@@ -20,7 +22,12 @@
             class="filter-select"
             @change="handleFarmChange"
           >
-            <el-option v-for="farm in farmOptions" :key="farm.id" :label="farm.name" :value="farm.id" />
+            <el-option
+              v-for="farm in farmOptions"
+              :key="farm.id"
+              :label="farm.name"
+              :value="farm.id"
+            />
           </el-select>
           <el-select
             v-model="filters.regionId"
@@ -44,7 +51,12 @@
             placeholder="作物"
             class="filter-select"
           >
-            <el-option v-for="crop in cropOptions" :key="crop.id" :label="crop.name" :value="crop.id" />
+            <el-option
+              v-for="crop in cropOptions"
+              :key="crop.id"
+              :label="crop.name"
+              :value="crop.id"
+            />
           </el-select>
           <el-select
             v-model="filters.ownerUserId"
@@ -60,7 +72,12 @@
               :value="user.id"
             />
           </el-select>
-          <el-select v-model="filters.growthStatus" clearable placeholder="生长状态" class="filter-select">
+          <el-select
+            v-model="filters.growthStatus"
+            clearable
+            placeholder="生长状态"
+            class="filter-select"
+          >
             <el-option
               v-for="option in GROWTH_STATUS_OPTIONS"
               :key="option.value"
@@ -68,7 +85,12 @@
               :value="option.value"
             />
           </el-select>
-          <el-select v-model="filters.riskStatus" clearable placeholder="风险状态" class="filter-select">
+          <el-select
+            v-model="filters.riskStatus"
+            clearable
+            placeholder="风险状态"
+            class="filter-select"
+          >
             <el-option
               v-for="option in RISK_STATUS_OPTIONS"
               :key="option.value"
@@ -91,21 +113,25 @@
           <el-button @click="handleReset">重置</el-button>
         </div>
       </div>
-    </el-card>
+    </FilterPanel>
 
     <el-card shadow="never" class="page-card">
       <div class="card-head">
         <div>
           <strong>{{ isAdmin ? '全部种植批次' : '我的种植批次' }}</strong>
-          <small>
-            仅展示从农场“生长周期与采收”创建的批次；本页提供查询、双状态展示与全过程追溯，不提供独立新增入口。
-          </small>
+          <small> 在农场详情的「生长周期与采收」中创建批次。 </small>
         </div>
         <el-tag type="info" effect="plain">共 {{ total }} 条</el-tag>
       </div>
 
-      <el-table v-loading="loading" :data="batches" stripe empty-text="暂无种植批次">
-        <el-table-column label="批次" min-width="180">
+      <el-table
+        scrollbar-always-on
+        v-loading="loading"
+        :data="batches"
+        stripe
+        empty-text="暂无种植批次"
+      >
+        <el-table-column label="批次" min-width="148">
           <template #default="{ row }">
             <div class="cell-stack">
               <strong>{{ row.batchNo || `批次#${row.id}` }}</strong>
@@ -113,15 +139,18 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="农场 / 区域 / 作物" min-width="200">
+        <el-table-column label="农场 / 区域 / 作物" min-width="144">
           <template #default="{ row }">
             <div class="cell-stack">
               <span>{{ row.farmName || '-' }}</span>
-              <small>{{ row.regionDisplayName || row.regionName || '-' }} · {{ row.cropName || '-' }}</small>
+              <small
+                >{{ row.regionDisplayName || row.regionName || '-' }} ·
+                {{ row.cropName || '-' }}</small
+              >
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="种植信息" width="130">
+        <el-table-column label="种植信息" width="106">
           <template #default="{ row }">
             <div class="cell-stack">
               <span>{{ row.plantingDate || '-' }}</span>
@@ -132,28 +161,27 @@
         <el-table-column label="预计采收" width="112">
           <template #default="{ row }">{{ row.expectedHarvestDate || '-' }}</template>
         </el-table-column>
-        <el-table-column label="负责人" min-width="105">
+        <el-table-column label="负责人" min-width="84">
           <template #default="{ row }">{{ ownerName(row) }}</template>
         </el-table-column>
-        <el-table-column label="生长状态" width="96">
+        <el-table-column label="生长 / 风险" width="115">
           <template #default="{ row }">
             <el-tag :type="growthStatusTag(row.growthStatus || row.status)" size="small">
               {{ growthStatusLabel(row.growthStatus || row.status) }}
             </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="风险状态" width="90">
-          <template #default="{ row }">
+            <br />
             <el-tag :type="riskStatusTag(row.riskStatus)" size="small">
               {{ riskStatusLabel(row.riskStatus) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" min-width="200" fixed="right">
+        <el-table-column label="操作" min-width="168" fixed="right">
           <template #default="{ row }">
             <div class="row-actions">
               <el-button link type="primary" @click="openTrace(row)">追溯</el-button>
-              <el-button v-if="canManage" link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="canManage" link type="primary" @click="openEdit(row)"
+                >编辑</el-button
+              >
               <el-button
                 v-if="canPlan"
                 link
@@ -163,7 +191,9 @@
               >
                 生成计划日程
               </el-button>
-              <el-button v-if="canManage" link type="danger" @click="deleteRow(row)">删除</el-button>
+              <el-button v-if="canManage" link type="danger" @click="deleteRow(row)"
+                >删除</el-button
+              >
             </div>
           </template>
         </el-table-column>
@@ -187,7 +217,10 @@
         <div class="readonly-grid">
           <div>
             <span>农场 / 区域</span>
-            <strong>{{ editRow?.farmName || '-' }} / {{ editRow?.regionDisplayName || editRow?.regionName || '-' }}</strong>
+            <strong
+              >{{ editRow?.farmName || '-' }} /
+              {{ editRow?.regionDisplayName || editRow?.regionName || '-' }}</strong
+            >
           </div>
           <div>
             <span>作物 / 面积</span>
@@ -230,7 +263,8 @@
           </el-form-item>
         </div>
         <p class="form-tip">
-          作物、农场、区域、面积、生长周期与预计亩产来自创建时快照；预计采收日期由种植日期 + 生长周期计算，状态由模拟与采收流程更新。
+          作物、农场、区域、面积、生长周期与预计亩产来自创建时快照；预计采收日期由种植日期 +
+          生长周期计算，状态由模拟与采收流程更新。
         </p>
       </el-form>
       <template #footer>
@@ -249,7 +283,10 @@
               <p>{{ traceBatch.batchName || traceBatch.name || '-' }}</p>
             </div>
             <div class="trace-tags">
-              <el-tag :type="growthStatusTag(traceBatch.growthStatus || traceBatch.status)" effect="plain">
+              <el-tag
+                :type="growthStatusTag(traceBatch.growthStatus || traceBatch.status)"
+                effect="plain"
+              >
                 {{ growthStatusLabel(traceBatch.growthStatus || traceBatch.status) }}
               </el-tag>
               <el-tag :type="riskStatusTag(traceBatch.riskStatus)" effect="plain">
@@ -279,12 +316,21 @@
 
           <el-descriptions :column="2" border size="small">
             <el-descriptions-item label="农场 / 区域">
-              {{ traceBatch.farmName || '-' }} / {{ traceBatch.regionDisplayName || traceBatch.regionName || '-' }}
+              {{ traceBatch.farmName || '-' }} /
+              {{ traceBatch.regionDisplayName || traceBatch.regionName || '-' }}
             </el-descriptions-item>
-            <el-descriptions-item label="作物">{{ traceBatch.cropName || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="种植日期">{{ traceBatch.plantingDate || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="预计采收日期">{{ traceBatch.expectedHarvestDate || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="面积">{{ formatNumber(traceBatch.area) }} 亩</el-descriptions-item>
+            <el-descriptions-item label="作物">{{
+              traceBatch.cropName || '-'
+            }}</el-descriptions-item>
+            <el-descriptions-item label="种植日期">{{
+              traceBatch.plantingDate || '-'
+            }}</el-descriptions-item>
+            <el-descriptions-item label="预计采收日期">{{
+              traceBatch.expectedHarvestDate || '-'
+            }}</el-descriptions-item>
+            <el-descriptions-item label="面积"
+              >{{ formatNumber(traceBatch.area) }} 亩</el-descriptions-item
+            >
             <el-descriptions-item label="负责人">{{ ownerName(traceBatch) }}</el-descriptions-item>
             <el-descriptions-item label="生长周期">
               {{ traceBatch.growthCycleDays ? `${traceBatch.growthCycleDays} 天` : '-' }}
@@ -403,7 +449,9 @@
               </template>
             </el-table-column>
             <el-table-column label="调整产量（kg）" width="120">
-              <template #default="{ row }">{{ formatNumber(row.totalAdjustedYield ?? row.adjustedYield) }}</template>
+              <template #default="{ row }">{{
+                formatNumber(row.totalAdjustedYield ?? row.adjustedYield)
+              }}</template>
             </el-table-column>
           </el-table>
         </template>
@@ -413,6 +461,7 @@
 </template>
 
 <script setup>
+import FilterPanel from '@/components/FilterPanel.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

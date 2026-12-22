@@ -2,11 +2,11 @@
   <div class="dashboard-page">
     <section class="welcome-banner">
       <div>
-        <p class="eyebrow">管理端 · 系统首页</p>
-        <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
-        <p class="banner-text">
-          全平台用户、农场、审批待办、预警与报告概况；查看“已完成模拟但未提交报告”清单并发送提醒，掌握报告通过率与产量概览。
+        <p class="eyebrow">
+          <el-icon><DateIcon /></el-icon>{{ today }}
         </p>
+        <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
+
         <div class="banner-actions">
           <el-button
             v-if="authStore.canAny(['admin:approvals', 'approval:view'])"
@@ -32,10 +32,9 @@
           </el-button>
         </div>
       </div>
-      <div class="banner-side">
-        <span class="banner-badge">系统管理员</span>
-        <el-button size="small" :loading="loading" @click="loadOverview">刷新</el-button>
-      </div>
+      <el-button class="reload" :icon="ReloadIcon" :loading="loading" @click="loadOverview"
+        >刷新</el-button
+      >
     </section>
 
     <el-alert
@@ -53,21 +52,7 @@
 
     <div v-loading="loading" class="home-body">
       <template v-if="overview">
-        <div class="stat-grid">
-          <button
-            v-for="card in cards"
-            :key="card.label"
-            type="button"
-            class="stat-card"
-            :class="{ alert: card.alert }"
-            :disabled="!card.to"
-            @click="card.to && router.push(card.to)"
-          >
-            <span>{{ card.label }}</span>
-            <strong>{{ card.value }}</strong>
-            <small v-if="card.hint">{{ card.hint }}</small>
-          </button>
-        </div>
+        <OverviewMetrics :groups="metrics" />
 
         <div class="content-grid">
           <el-card shadow="never" class="panel-card">
@@ -89,7 +74,12 @@
                 type="button"
                 class="approval-chip"
                 :class="{ active: item.count > 0 }"
-                @click="router.push({ path: '/admin/approvals', query: { type: item.type, status: 'pending' } })"
+                @click="
+                  router.push({
+                    path: '/admin/approvals',
+                    query: { type: item.type, status: 'pending' },
+                  })
+                "
               >
                 <el-tag :type="item.tagType" size="small" effect="plain">{{ item.label }}</el-tag>
                 <strong>{{ item.count }}</strong>
@@ -122,7 +112,7 @@
               </div>
               <div>
                 <span>总产量（kg）</span>
-                <strong>{{ formatNumber(overview.totalYield) }}</strong>
+                <strong>{{ totalYieldText }}</strong>
               </div>
               <div>
                 <span>待处理预警</span>
@@ -146,7 +136,9 @@
                   <strong>已完成模拟但未提交报告</strong>
                   <small>可向负责人发送未提交提醒</small>
                 </div>
-                <el-button link type="primary" @click="router.push('/admin/reports')">报告审核</el-button>
+                <el-button link type="primary" @click="router.push('/admin/reports')"
+                  >报告审核</el-button
+                >
               </div>
             </template>
             <el-table
@@ -165,17 +157,27 @@
                 </template>
               </el-table-column>
               <el-table-column label="负责人" min-width="100">
-                <template #default="{ row }">{{ row.ownerName || row.submittedByName || '-' }}</template>
+                <template #default="{ row }">{{
+                  row.ownerName || row.submittedByName || '-'
+                }}</template>
               </el-table-column>
               <el-table-column label="最近提醒" width="140">
-                <template #default="{ row }">{{ formatDateTimeShort(row.lastRemindedAt) }}</template>
+                <template #default="{ row }">{{
+                  formatDateTimeShort(row.lastRemindedAt)
+                }}</template>
               </el-table-column>
               <el-table-column label="操作" width="155" fixed="right">
                 <template #default="{ row }">
-                  <el-button link type="primary" @click="router.push({ path: '/admin/reports', query: { reportId: row.id } })">
+                  <el-button
+                    link
+                    type="primary"
+                    @click="router.push({ path: '/admin/reports', query: { reportId: row.id } })"
+                  >
                     详情
                   </el-button>
-                  <el-button v-if="canRemind" link type="warning" @click="remind(row)">发送提醒</el-button>
+                  <el-button v-if="canRemind" link type="warning" @click="remind(row)"
+                    >发送提醒</el-button
+                  >
                 </template>
               </el-table-column>
             </el-table>
@@ -187,13 +189,22 @@
               <div class="panel-head">
                 <div>
                   <strong>近期预警</strong>
-                  <small>待处理 {{ overview.pendingWarningCount ?? 0 }} 条，已处理 {{ overview.handledWarningCount ?? 0 }} 条</small>
+                  <small
+                    >待处理 {{ overview.pendingWarningCount ?? 0 }} 条，已处理
+                    {{ overview.handledWarningCount ?? 0 }} 条</small
+                  >
                 </div>
-                <el-button link type="primary" @click="router.push('/admin/warnings')">预警管理</el-button>
+                <el-button link type="primary" @click="router.push('/admin/warnings')"
+                  >预警管理</el-button
+                >
               </div>
             </template>
             <div v-if="recentWarnings.length > 0" class="simple-list">
-              <div v-for="warning in recentWarnings.slice(0, 6)" :key="warning.id" class="simple-item">
+              <div
+                v-for="warning in recentWarnings.slice(0, 6)"
+                :key="warning.id"
+                class="simple-item"
+              >
                 <div class="simple-main">
                   <div class="simple-title">
                     <el-tag :type="warningStatusTag(warning.status)" size="small">
@@ -208,8 +219,9 @@
                     </span>
                   </div>
                   <small>
-                    {{ warning.farmName || '-' }} / {{ warning.regionDisplayName || warning.regionName || '-' }}
-                    · {{ warning.warningDate || '-' }}
+                    {{ warning.farmName || '-' }} /
+                    {{ warning.regionDisplayName || warning.regionName || '-' }} ·
+                    {{ warning.warningDate || '-' }}
                   </small>
                 </div>
                 <el-button
@@ -250,6 +262,16 @@
 </template>
 
 <script setup>
+import '@/dashboard.css'
+import OverviewMetrics from '@/components/OverviewMetrics.vue'
+import {
+  Calendar as DateIcon,
+  Refresh as ReloadIcon,
+  MapLocation as FarmIcon,
+  Timer as TimeIcon,
+  Warning as RiskIcon,
+  Document as ReportIcon,
+} from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -267,13 +289,15 @@ import * as simulationReportsApi from '@/api/simulationReports'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTimeShort } from '@/utils/format'
 import { formatNumber, listOf } from '@/utils/list'
-import {
-  envMetricLabel,
-  hazardLabel,
-  warningStatusLabel,
-  warningStatusTag,
-} from '@/utils/v2'
+import { envMetricLabel, hazardLabel, warningStatusLabel, warningStatusTag } from '@/utils/v2'
 import { getSocket } from '@/utils/socket'
+
+const today = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'long',
+}).format(new Date())
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -311,7 +335,14 @@ function formatPercent(value) {
   return `${Number.isInteger(percent) ? percent : Number(percent.toFixed(2))}%`
 }
 
-const cards = computed(() => {
+const totalYieldText = computed(() => {
+  const data = overview.value || {}
+  return formatNumber(
+    data.totalYield ?? data.yieldOverview?.totalYield ?? data.statistics?.base?.totalYield,
+  )
+})
+
+const metrics = computed(() => {
   const data = overview.value || {}
   const pendingFarm =
     data.pendingFarmApprovalCount ??
@@ -325,9 +356,7 @@ const cards = computed(() => {
     data.pendingSimulationCount ??
     0
   const pendingReport = data.pendingReportReviewCount ?? 0
-  const totalYield =
-    data.totalYield ?? data.yieldOverview?.totalYield ?? data.statistics?.base?.totalYield
-  return [
+  const [users, farms, applications, simulation, reports, warnings, handled, rate, yieldSum] = [
     {
       label: '用户数',
       value: data.userCount ?? 0,
@@ -339,13 +368,13 @@ const cards = computed(() => {
       to: authStore.canAny(['admin:farms', 'farm:view']) ? '/admin/farms' : undefined,
     },
     {
-      label: '待审批农场申请',
+      label: '待审批农场',
       value: pendingFarm,
       alert: Number(pendingFarm || 0) > 0,
       to: '/admin/approvals?type=farm_application&status=pending',
     },
     {
-      label: '待审批模拟审批',
+      label: '待审批模拟',
       value: pendingSimulation,
       alert: Number(pendingSimulation || 0) > 0,
       to: '/admin/approvals?type=simulation_approval&status=pending',
@@ -374,9 +403,15 @@ const cards = computed(() => {
     },
     {
       label: '总产量（kg）',
-      value: formatNumber(totalYield ?? 0),
+      value: totalYieldText.value,
       to: '/admin/statistics',
     },
+  ]
+  return [
+    { icon: FarmIcon, main: farms, related: [users] },
+    { icon: TimeIcon, main: applications, related: [simulation, reports] },
+    { icon: RiskIcon, main: warnings, related: [handled] },
+    { icon: ReportIcon, main: yieldSum, related: [rate] },
   ]
 })
 
@@ -394,7 +429,8 @@ const approvalChips = computed(() => {
       type: 'farm_application',
       label: '农场申请',
       tagType: 'success',
-      count: pickCount('farm_application', 'farmApplication', 'pendingFarmApprovalCount') ||
+      count:
+        pickCount('farm_application', 'farmApplication', 'pendingFarmApprovalCount') ||
         overview.value?.pendingFarmApplicationCount ||
         overview.value?.pendingFarmApprovalCount ||
         0,
@@ -403,7 +439,8 @@ const approvalChips = computed(() => {
       type: 'simulation_approval',
       label: '模拟审批',
       tagType: 'warning',
-      count: pickCount('simulation_approval', 'simulationApproval', 'pendingSimulationApprovalCount') ||
+      count:
+        pickCount('simulation_approval', 'simulationApproval', 'pendingSimulationApprovalCount') ||
         overview.value?.pendingSimulationApprovalCount ||
         overview.value?.approvals?.pendingRequestByType?.simulation_approval ||
         overview.value?.approvals?.pendingSimulationApprovalCount ||
@@ -413,7 +450,8 @@ const approvalChips = computed(() => {
       type: 'report_review',
       label: '报告审核',
       tagType: 'info',
-      count: pickCount('report_review', 'reportReview', 'pendingReportReviewCount') ||
+      count:
+        pickCount('report_review', 'reportReview', 'pendingReportReviewCount') ||
         overview.value?.pendingReportReviewCount ||
         0,
     },
@@ -549,172 +587,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.dashboard-page {
-  display: grid;
-  gap: 16px;
-}
-
-.welcome-banner {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 22px;
-  padding: 26px 28px;
-  border-radius: 18px;
-  color: #eff9f1;
-  background:
-    radial-gradient(circle at 90% 15%, rgba(170, 222, 185, 0.26), transparent 26%),
-    linear-gradient(120deg, #123c2b, #2c7954);
-}
-
-.eyebrow {
-  margin: 0 0 10px;
-  color: rgba(235, 248, 239, 0.65);
-  font-size: 12px;
-  letter-spacing: 1px;
-}
-
-.welcome-banner h2 {
-  margin: 0 0 10px;
-  font-size: 23px;
-}
-
-.banner-text {
-  max-width: 660px;
-  margin: 0;
-  color: rgba(236, 247, 238, 0.78);
-  font-size: 13px;
-  line-height: 1.8;
-}
-
-.banner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.banner-actions :deep(.el-button),
-.banner-side :deep(.el-button) {
-  border-color: rgba(235, 248, 239, 0.4);
-  background: rgba(255, 255, 255, 0.12);
-  color: #f2fbf4;
-}
-
-.banner-actions :deep(.el-button:hover),
-.banner-side :deep(.el-button:hover) {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.banner-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.banner-badge {
-  flex: 0 0 auto;
-  padding: 7px 14px;
-  border: 1px solid rgba(235, 248, 239, 0.3);
-  border-radius: 999px;
-  font-size: 12px;
-}
-
-.home-body {
-  display: grid;
-  gap: 16px;
-  min-height: 200px;
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-}
-
-.stat-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid #e6eee8;
-  border-radius: 12px;
-  background: #ffffff;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.stat-card:disabled {
-  cursor: default;
-}
-
-.stat-card:not(:disabled):hover {
-  border-color: #a9cfb8;
-  box-shadow: 0 6px 16px rgba(38, 79, 56, 0.07);
-}
-
-.stat-card span {
-  color: #7f9587;
-  font-size: 12px;
-}
-
-.stat-card strong {
-  color: #284c39;
-  font-size: 23px;
-  line-height: 1.2;
-}
-
-.stat-card small {
-  color: #98a89e;
-  font-size: 11px;
-}
-
-.stat-card.alert {
-  border-color: #f0d6cf;
-  background: #fffaf8;
-}
-
-.stat-card.alert strong {
-  color: #c5533e;
-}
-
-.content-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-
-.panel-card {
-  border: 1px solid #e6eee8;
-  border-radius: 14px;
-}
-
-.panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.panel-head strong {
-  display: block;
-  color: #204434;
-  font-size: 15px;
-}
-
-.panel-head small {
-  display: block;
-  margin-top: 4px;
-  color: #91a197;
-  font-size: 12px;
-}
-
 .approval-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -881,25 +753,5 @@ onBeforeUnmount(() => {
   color: #8a9c91;
   font-size: 12px;
   line-height: 1.5;
-}
-
-@media (max-width: 1000px) {
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 700px) {
-  .welcome-banner {
-    flex-direction: column;
-  }
-
-  .banner-side {
-    align-items: flex-start;
-  }
-
-  .approval-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

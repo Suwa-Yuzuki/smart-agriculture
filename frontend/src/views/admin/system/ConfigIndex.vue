@@ -483,6 +483,7 @@ onMounted(loadConfig)
 }
 
 .config-grid {
+ padding:20px 20px 2px; border-radius:12px; background:#f6f8fa;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 28px;
@@ -497,7 +498,7 @@ onMounted(loadConfig)
   padding-top: 14px;
   border-top: 1px solid #edf2ee;
   color: #284b39;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 

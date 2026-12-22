@@ -1,6 +1,6 @@
 <template>
   <div class="page-stack">
-    <el-card shadow="never" class="page-card">
+    <FilterPanel title="预警筛选" :filters="filters">
       <div class="toolbar-left">
         <el-select
           v-model="filters.farmId"
@@ -107,20 +107,20 @@
         <el-button type="primary" @click="handleSearch">查询</el-button>
         <el-button @click="handleReset">重置</el-button>
       </div>
-    </el-card>
+    </FilterPanel>
 
     <el-card shadow="never" class="page-card">
       <div class="card-head">
         <div>
           <strong>{{ isAdmin ? '全平台智能预警' : '我的智能预警' }}</strong>
           <small>
-            自然灾害预警提前 5 天生成；环境阈值预警按区域阈值连续越限生成。待处理预警可手动处理；管理员可对超时未处理预警催办。
+            自然灾害提前 5 天预警，环境指标连续越限时触发阈值预警。
           </small>
         </div>
         <el-tag type="info" effect="plain">共 {{ total }} 条</el-tag>
       </div>
 
-      <el-table v-loading="loading" :data="warnings" stripe empty-text="暂无预警记录">
+      <el-table scrollbar-always-on v-loading="loading" :data="warnings" stripe empty-text="暂无预警记录">
         <el-table-column label="预警日期 / 事件日" width="128">
           <template #default="{ row }">
             <div class="cell-stack">
@@ -365,6 +365,7 @@
 </template>
 
 <script setup>
+import FilterPanel from '@/components/FilterPanel.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

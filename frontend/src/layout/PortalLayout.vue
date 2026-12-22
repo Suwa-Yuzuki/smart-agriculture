@@ -1,35 +1,85 @@
 <template>
-  <el-container class="portal-shell">
-    <el-aside width="232px" class="portal-side">
-      <div class="brand" @click="goHome">
-        <div class="brand-logo">
-          <el-icon :size="22"><Sunny /></el-icon>
-        </div>
-        <div class="brand-text">
-          <strong>智慧农业</strong>
-          <span>信息管理平台 · {{ portalLabel }}</span>
-        </div>
-      </div>
-
+  <el-container @keydown.esc="closeMobileMenu" :class="{ compact }" class="portal-shell">
+    <button v-if="!compact" class="scrim" aria-label="关闭导航" @click="compact = true"></button>
+    <el-aside width="224px" class="portal-side">
+      <button class="brand" :title="platformName" @click="goHome">
+        <img src="/favicon.svg" alt="" width="37" height="37" /><span
+          >{{ platformName === DEFAULT_PLATFORM_NAME ? '智慧农业' : platformName
+          }}<small>{{ portalLabel }}工作台</small></span
+        >
+      </button>
       <div v-if="authStore.mustChangePassword" class="side-tip">
         请先修改初始密码，修改完成后重新登录即可使用完整功能。
       </div>
-      <el-menu v-else :default-active="activeMenu" router class="side-menu">
-        <el-menu-item v-for="item in visibleMenus" :key="item.path" :index="item.path">
-          <el-icon>
-            <component :is="iconComponents[item.icon] || MenuIcon" />
-          </el-icon>
-          <span>{{ item.title }}</span>
-        </el-menu-item>
+      <el-menu
+        v-else
+        :default-active="activeMenu"
+        router
+        class="side-menu"
+        @select="closeMobileMenu"
+      >
+        <template v-for="group in groups" :key="group.name">
+          <div class="group-name">{{ group.name }}</div>
+          <el-menu-item
+            v-for="item in group.items"
+            :key="item.path"
+            :index="item.path"
+            :title="item.title"
+          >
+            <el-icon><component :is="iconComponents[item.icon] || MenuIcon" /></el-icon>
+            <span>{{ item.label }}</span>
+            <small v-if="item.icon === 'ChatDotRound' && unreadCount">{{ unreadCount }}</small>
+          </el-menu-item>
+        </template>
       </el-menu>
     </el-aside>
 
     <el-container class="portal-body">
       <el-header class="portal-header">
-        <div class="page-heading">{{ route.meta.title || portalLabel }}</div>
+        <el-button
+          class="toggle"
+          text
+          circle
+          aria-label="切换导航栏"
+          :aria-expanded="!compact"
+          @click="compact = !compact"
+          ><el-icon :size="19"><Expand v-if="compact" /><Fold v-else /></el-icon
+        ></el-button>
+        <div class="page-heading">
+          <span
+            >{{ currentGroup || portalLabel }}<el-icon><ArrowRight /></el-icon></span
+          >{{ route.meta.title || portalLabel }}
+        </div>
         <div class="header-right">
+          <el-select
+            v-if="visibleMenus.length"
+            v-model="destination"
+            class="jump"
+            filterable
+            aria-label="搜索功能"
+            placeholder="搜索功能"
+            @change="jump"
+          >
+            <template #prefix
+              ><el-icon><Search /></el-icon
+            ></template>
+            <el-option
+              v-for="item in visibleMenus"
+              :key="item.path"
+              :value="item.path"
+              :label="item.title + (item.label === item.title ? '' : ' / ' + item.label)"
+              :aria-label="item.title"
+              >{{ item.title }}</el-option
+            >
+          </el-select>
           <el-badge :value="unreadCount" :max="99" :hidden="unreadCount === 0">
-            <el-button class="notify-button" circle text @click="goNotifications">
+            <el-button
+              aria-label="通知消息"
+              class="notify-button"
+              circle
+              text
+              @click="goNotifications"
+            >
               <el-icon :size="18"><Bell /></el-icon>
             </el-button>
           </el-badge>
@@ -44,7 +94,9 @@
             </span>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-if="canShowProfile" command="profile">个人中心</el-dropdown-item>
+                <el-dropdown-item v-if="canShowProfile" command="profile"
+                  >个人中心</el-dropdown-item
+                >
                 <el-dropdown-item command="notifications" :divided="canShowProfile">
                   通知消息
                 </el-dropdown-item>
@@ -68,6 +120,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
+  ArrowRight,
+  Expand,
+  Fold,
+  Search,
   Bell,
   Calendar,
   ChatDotRound,
@@ -92,8 +148,17 @@ import {
 } from '@element-plus/icons-vue'
 import { getUnreadCount } from '@/api/notifications'
 import { useAuthStore } from '@/stores/auth'
+import { platformName, DEFAULT_PLATFORM_NAME } from '@/utils/platform'
 import { getSocket } from '@/utils/socket'
 
+const mobile = window.matchMedia('(max-width: 860px)')
+const compact = ref(mobile.matches)
+function resize() {
+  compact.value = mobile.matches
+}
+function closeMobileMenu() {
+  if (mobile.matches) compact.value = true
+}
 const props = defineProps({
   portal: {
     type: String,
@@ -114,6 +179,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const iconComponents = {
+  Sunny,
   Bell,
   Calendar,
   ChatDotRound,
@@ -139,9 +205,56 @@ const activeMenu = computed(() => route.meta.activeMenu || route.path)
 
 const visibleMenus = computed(() => {
   if (authStore.mustChangePassword) return []
-  return props.menuItems.filter((item) => authStore.can(item.permission))
+  return props.menuItems
+    .filter((item) => authStore.can(item.permission))
+    .map((item) => ({ ...item, label: shortNames[item.title] || item.title }))
 })
 
+const shortNames = {
+  农场环境模拟与生长周期: '农场与生长周期',
+  种植模拟与环境配置: '模拟与环境配置',
+  种植批次管理: '种植批次',
+  农事与采收管理: '农事与采收',
+  环境监测数据管理: '环境监测',
+  农业数据统计分析: '统计分析',
+  智能预警管理: '智能预警',
+  作物档案与气候场景: '作物与气候',
+  首页: '农场概览',
+  系统首页: '系统概览',
+}
+const sections = [
+  ['工作台', ['home', 'approvals', 'notifications']],
+  ['生产管理', ['farms', 'simulation-config', 'batches', 'farming-harvest']],
+  ['监测与分析', ['environment-observations', 'warnings', 'reports', 'statistics']],
+  ['基础资料', ['reference', 'crops', 'climates', 'profile']],
+  ['系统管理', ['users', 'roles', 'system-configs', 'operation-logs']],
+]
+const groups = computed(() => {
+  const menu = new Map(visibleMenus.value.map((item) => [item.path.split('/').pop(), item]))
+  const result = sections
+    .map(([name, keys]) => ({
+      name,
+      items: keys
+        .map((key) => {
+          const item = menu.get(key)
+          menu.delete(key)
+          return item
+        })
+        .filter(Boolean),
+    }))
+    .filter((group) => group.items.length)
+  if (menu.size) result.push({ name: '其他', items: Array.from(menu.values()) })
+  return result
+})
+const currentGroup = computed(
+  () => groups.value.find((g) => g.items.some((m) => m.path === activeMenu.value))?.name,
+)
+const destination = ref('')
+function jump(path) {
+  router.push(path)
+  destination.value = ''
+  closeMobileMenu()
+}
 const unreadCount = ref(0)
 
 let socket = null
@@ -182,6 +295,7 @@ const avatarText = computed(() => {
 })
 
 function goHome() {
+  closeMobileMenu()
   router.push(authStore.homePath)
 }
 
@@ -210,6 +324,7 @@ async function handleCommand(command) {
 }
 
 onMounted(() => {
+  mobile.addEventListener('change', resize)
   loadUnreadCount()
   socket = getSocket()
   if (socket) {
@@ -223,6 +338,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  mobile.removeEventListener('change', resize)
   if (socket) {
     socket.off('notification:new', scheduleUnreadReload)
     socket.off('approval:update', scheduleUnreadReload)
@@ -236,183 +352,224 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .portal-shell {
-  min-height: 100vh;
-  background: #f4f7f4;
+  min-height: 100dvh;
+  background: #f4f6f8;
 }
-
 .portal-side {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 16px;
-  background: linear-gradient(180deg, #123a29 0%, #1c523a 100%);
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  background: white;
+  border-right: 1px solid #e5e9ec;
+  scrollbar-width: thin;
+  scrollbar-color: #dce4e5 transparent;
+  padding: 0 14px 24px;
 }
-
+.compact .portal-side,
+.scrim {
+  display: none;
+}
 .brand {
   display: flex;
   align-items: center;
+  text-align: left;
   gap: 12px;
-  padding: 22px 18px 18px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #122f2a;
+  background: white;
+  border: 0;
+  padding: 22px 10px;
   cursor: pointer;
+  width: 100%;
 }
-
-.brand-logo {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 12px;
-  color: #215f41;
-  background: #e4f4e8;
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
+.brand span {
   min-width: 0;
-}
-
-.brand-text strong {
-  color: #f0faf2;
-  font-size: 16px;
-  letter-spacing: 1px;
-}
-
-.brand-text span {
-  margin-top: 3px;
   overflow: hidden;
-  color: rgba(236, 247, 238, 0.55);
-  font-size: 11px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
-
+.brand small {
+  display: block;
+  color: #71807e;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  margin-top: 2px;
+}
 .side-tip {
-  margin: 8px 16px 0;
-  padding: 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #d9f0df;
-  font-size: 12px;
-  line-height: 1.7;
+  color: #734d1e;
+  font-size: 14px;
+  background: #fff3da;
+  padding: 14px;
 }
-
 .side-menu {
-  flex: 1;
-  border-right: none;
-  background: transparent;
+  border: 0;
 }
-
+.group-name {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #808c99;
+  padding: 18px 14px 8px;
+}
+.group-name:first-child {
+  padding-top: 6px;
+}
 .side-menu :deep(.el-menu-item) {
-  height: 44px;
-  margin: 4px 12px;
-  border-radius: 10px;
-  color: rgba(235, 247, 238, 0.78);
-  line-height: 44px;
+  height: 41px;
+  line-height: 41px;
+  margin: 2px 0;
+  border-radius: 9px;
+  color: #465464;
+  padding: 0 14px !important;
+  gap: 12px;
 }
-
-.side-menu :deep(.el-menu-item:hover) {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.side-menu :deep(.el-menu-item.is-active) {
-  color: #1c5d3e;
-  background: #edf7f0;
-  font-weight: 600;
-}
-
-.portal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 64px;
-  padding: 0 28px;
-  border-bottom: 1px solid #e7eee9;
-  background: #ffffff;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.notify-button {
-  color: #4c6a58;
-}
-
-.page-heading {
-  color: #1c392b;
+.side-menu :deep(.el-icon) {
   font-size: 18px;
+  width: 18px;
+  margin: 0;
+}
+.side-menu :deep(.el-menu-item:hover) {
+  background: #f0f6f6;
+}
+.side-menu :deep(.el-menu-item.is-active) {
+  color: white;
+  background: #007860;
   font-weight: 600;
 }
-
+.side-menu small {
+  margin-left: auto;
+  font-size: 12px;
+  color: #aa4d19;
+  background: #ffeed8;
+  padding: 0 6px;
+  line-height: 19px;
+  border-radius: 6px;
+}
+.portal-header,
+.header-right,
+.page-heading,
+.page-heading span,
 .user-trigger {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+}
+.portal-header {
+  background: white;
+  height: 68px;
+  border-bottom: 1px solid #e5e9ec;
+  padding: 0 28px 0 20px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.page-heading {
+  margin: 0 auto 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #172c33;
+}
+.page-heading span {
+  font-size: 14px;
+  font-weight: 400;
+  color: #697685;
+}
+.page-heading .el-icon {
+  margin: 0 12px;
+  font-size: 12px;
+}
+.header-right {
+  gap: 24px;
+}
+.jump {
+  width: 190px;
+}
+.jump :deep(.el-select__wrapper) {
+  background: #f5f7f8;
+  box-shadow: none;
+  border-radius: 9px;
+  min-height: 36px;
+}
+.user-trigger {
   gap: 10px;
   cursor: pointer;
-  outline: none;
+  border-left: 1px solid #e6e9ee;
+  padding-left: 22px;
 }
-
 .user-avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  background: #d9f3e9;
+  color: #03604e;
   border-radius: 50%;
-  color: #1c5d3e;
-  background: #e3f2e7;
+  width: 36px;
+  height: 36px;
   font-weight: 600;
 }
-
 .user-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  line-height: 1.2;
-}
-
-.user-meta strong {
-  max-width: 160px;
-  overflow: hidden;
-  color: #234232;
+  display: grid;
+  gap: 3px;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
-.user-meta small {
-  max-width: 180px;
-  margin-top: 3px;
+.user-meta > * {
+  max-width: 145px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   overflow: hidden;
-  color: #8a9a90;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
+.user-meta small {
+  color: #6f7987;
+  font-size: 12px;
+}
 .portal-main {
-  padding: 24px 28px;
+  overflow: visible;
+  padding: 24px clamp(18px, 2.1vw, 36px) 42px;
+  min-width: 0;
 }
-
+@media (max-width: 1000px) {
+  .jump {
+    display: none;
+  }
+}
 @media (max-width: 860px) {
   .portal-side {
-    width: 190px !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 102;
   }
-
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    border: 0;
+    background: #11283466;
+    z-index: 101;
+  }
   .portal-header {
-    padding: 0 16px;
+    padding: 0 14px;
+    height: 58px;
   }
-
   .portal-main {
-    padding: 16px;
+    padding: 14px;
   }
-
-  .user-meta {
+}
+@media (max-width: 620px) {
+  .user-meta,
+  .page-heading span {
     display: none;
+  }
+  .page-heading {
+    font-size: 14px;
+    margin-left: 4px;
+  }
+  .header-right {
+    gap: 14px;
+  }
+  .user-trigger {
+    padding-left: 10px;
+    gap: 4px;
   }
 }
 </style>

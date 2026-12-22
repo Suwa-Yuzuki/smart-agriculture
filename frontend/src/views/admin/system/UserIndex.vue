@@ -63,7 +63,8 @@
     </el-card>
 
     <el-card shadow="never" class="page-card">
-      <el-table v-loading="loading" :data="users" stripe class="user-table">
+      <div class="records-title"><strong>用户列表</strong><span>共 {{total}} 条</span></div>
+<el-table scrollbar-always-on v-loading="loading" :data="users" stripe class="user-table">
         <el-table-column label="用户名" min-width="150">
           <template #default="{ row }">
             <span class="username-cell">

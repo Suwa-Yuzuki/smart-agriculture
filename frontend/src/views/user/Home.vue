@@ -2,11 +2,11 @@
   <div class="dashboard-page">
     <section class="welcome-banner">
       <div>
-        <p class="eyebrow">用户端 · 首页</p>
-        <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
-        <p class="banner-text">
-          查看本人农场与区域、活动批次、当前模拟日期与运行状态、待处理预警、报告待办与最新模拟环境观测。
+        <p class="eyebrow">
+          <el-icon><DateIcon /></el-icon>{{ today }}
         </p>
+        <h2>{{ greeting }}，{{ authStore.displayName }}</h2>
+
         <div class="banner-actions">
           <el-button
             v-if="authStore.canAny(['user:farms', 'farm:view'])"
@@ -32,10 +32,9 @@
           </el-button>
         </div>
       </div>
-      <div class="banner-side">
-        <span class="banner-badge">用户端</span>
-        <el-button size="small" :loading="loading" @click="loadOverview">刷新</el-button>
-      </div>
+      <el-button class="reload" :icon="ReloadIcon" :loading="loading" @click="loadOverview"
+        >刷新</el-button
+      >
     </section>
 
     <el-alert
@@ -53,20 +52,101 @@
 
     <div v-loading="loading" class="home-body">
       <template v-if="overview">
-        <div class="stat-grid">
-          <button
-            v-for="card in cards"
-            :key="card.label"
-            type="button"
-            class="stat-card"
-            :class="{ alert: card.alert }"
-            :disabled="!card.to"
-            @click="card.to && router.push(card.to)"
-          >
-            <span>{{ card.label }}</span>
-            <strong>{{ card.value }}</strong>
-            <small v-if="card.hint">{{ card.hint }}</small>
-          </button>
+        <OverviewMetrics :groups="metrics" />
+
+        <div class="content-grid">
+          <el-card shadow="never" class="panel-card">
+            <template #header>
+              <div class="panel-head">
+                <div>
+                  <strong>模拟运行趋势</strong>
+                  <small>{{ currentRunHint }}</small>
+                </div>
+                <el-button link type="primary" @click="router.push('/user/farms')"
+                  >前往农场</el-button
+                >
+              </div>
+            </template>
+            <div v-if="runningRun" class="run-info">
+              <div class="run-line">
+                <el-tag :type="simulationRunStatusTag(runningRun.status)" size="small">
+                  {{ simulationRunStatusLabel(runningRun.status) }}
+                </el-tag>
+                <span>
+                  运行 #{{ runningRun.id }} · {{ simulationModeLabel(runningRun.mode) }} ·
+                  {{ runningRun.progressDays ?? 0
+                  }}<template v-if="runningRun.durationDays">
+                    / {{ runningRun.durationDays }}</template
+                  >
+                  天
+                </span>
+              </div>
+              <div class="run-line muted">
+                <span>基准日 {{ runningRun.baseDate || '-' }}</span>
+                <span>当前模拟日 {{ runningRun.currentDate || '-' }}</span>
+                <span>种子 {{ runningRun.randomSeed ?? '-' }}</span>
+              </div>
+            </div>
+            <el-progress
+              v-if="runningRun && runningRun.durationDays"
+              :percentage="runPercent"
+              :stroke-width="8"
+              class="run-progress"
+            />
+            <div v-if="trendOption" class="trend-wrap">
+              <EChart :option="trendOption" height="220px" />
+            </div>
+            <el-empty v-else description="暂无趋势数据" :image-size="64" />
+          </el-card>
+
+          <el-card shadow="never" class="panel-card">
+            <template #header>
+              <div class="panel-head">
+                <div>
+                  <strong>近期预警</strong>
+                  <small>待处理 {{ overview.pendingWarningCount ?? 0 }} 条</small>
+                </div>
+                <el-button link type="primary" @click="router.push('/user/warnings')"
+                  >预警管理</el-button
+                >
+              </div>
+            </template>
+            <div v-if="recentWarnings.length > 0" class="simple-list">
+              <div
+                v-for="warning in recentWarnings.slice(0, 6)"
+                :key="warning.id"
+                class="simple-item"
+              >
+                <div class="simple-main">
+                  <div class="simple-title">
+                    <el-tag :type="warningStatusTag(warning.status)" size="small">
+                      {{ warningStatusLabel(warning.status) }}
+                    </el-tag>
+                    <span>
+                      {{
+                        warning.warningType === 'natural_hazard'
+                          ? hazardLabel(warning.hazardType)
+                          : envMetricLabel(warning.metric || warning.metricKey)
+                      }}
+                    </span>
+                  </div>
+                  <small>
+                    {{ warning.farmName || '-' }} /
+                    {{ warning.regionDisplayName || warning.regionName || '-' }} ·
+                    {{ warning.warningDate || '-' }}
+                  </small>
+                </div>
+                <el-button
+                  link
+                  type="primary"
+                  @click="router.push({ path: '/user/warnings', query: { id: warning.id } })"
+                >
+                  详情
+                </el-button>
+              </div>
+            </div>
+            <el-empty v-else description="暂无预警记录" :image-size="70" />
+          </el-card>
         </div>
 
         <div class="content-grid">
@@ -75,9 +155,13 @@
               <div class="panel-head">
                 <div>
                   <strong>最新模拟环境观测</strong>
-                  <small>标注“模拟”，由种植模拟按日引擎生成，只读</small>
+                  <small>模拟引擎按日生成 · 只读</small>
                 </div>
-                <el-button link type="primary" @click="router.push('/user/environment-observations')">
+                <el-button
+                  link
+                  type="primary"
+                  @click="router.push('/user/environment-observations')"
+                >
                   查看全部
                 </el-button>
               </div>
@@ -101,11 +185,14 @@
                 </template>
               </el-table-column>
               <el-table-column label="指标" width="90">
-                <template #default="{ row }">{{ envMetricLabel(row.metricKey || row.metric) }}</template>
+                <template #default="{ row }">{{
+                  envMetricLabel(row.metricKey || row.metric)
+                }}</template>
               </el-table-column>
               <el-table-column label="数值" width="120">
                 <template #default="{ row }">
-                  {{ formatNumber(row.value) }} {{ row.unit || envMetricUnit(row.metricKey || row.metric) }}
+                  {{ formatNumber(row.value) }}
+                  {{ row.unit || envMetricUnit(row.metricKey || row.metric) }}
                 </template>
               </el-table-column>
               <el-table-column label="来源" width="80">
@@ -121,54 +208,22 @@
             <template #header>
               <div class="panel-head">
                 <div>
-                  <strong>近期预警</strong>
-                  <small>待处理 {{ overview.pendingWarningCount ?? 0 }} 条</small>
+                  <strong>报告待办</strong>
+                  <small
+                    >待提交 {{ unsubmittedCount }} 份，审核中 {{ pendingReviewCount }} 份</small
+                  >
                 </div>
-                <el-button link type="primary" @click="router.push('/user/warnings')">预警管理</el-button>
-              </div>
-            </template>
-            <div v-if="recentWarnings.length > 0" class="simple-list">
-              <div v-for="warning in recentWarnings.slice(0, 6)" :key="warning.id" class="simple-item">
-                <div class="simple-main">
-                  <div class="simple-title">
-                    <el-tag :type="warningStatusTag(warning.status)" size="small">
-                      {{ warningStatusLabel(warning.status) }}
-                    </el-tag>
-                    <span>
-                      {{
-                        warning.warningType === 'natural_hazard'
-                          ? hazardLabel(warning.hazardType)
-                          : envMetricLabel(warning.metric || warning.metricKey)
-                      }}
-                    </span>
-                  </div>
-                  <small>
-                    {{ warning.farmName || '-' }} / {{ warning.regionDisplayName || warning.regionName || '-' }}
-                    · {{ warning.warningDate || '-' }}
-                  </small>
-                </div>
-                <el-button link type="primary" @click="router.push({ path: '/user/warnings', query: { id: warning.id } })">
-                  详情
-                </el-button>
-              </div>
-            </div>
-            <el-empty v-else description="暂无预警记录" :image-size="70" />
-          </el-card>
-        </div>
-
-        <div class="content-grid">
-          <el-card shadow="never" class="panel-card">
-            <template #header>
-              <div class="panel-head">
-                <div>
-                  <strong>待办：报告待提交 / 审核中</strong>
-          <small>待提交 {{ unsubmittedCount }} 份，审核中 {{ pendingReviewCount }} 份</small>
-                </div>
-                <el-button link type="primary" @click="router.push('/user/reports')">全部报告</el-button>
+                <el-button link type="primary" @click="router.push('/user/reports')"
+                  >全部报告</el-button
+                >
               </div>
             </template>
             <div v-if="pendingReports.length > 0" class="simple-list">
-              <div v-for="report in pendingReports.slice(0, 6)" :key="report.id" class="simple-item">
+              <div
+                v-for="report in pendingReports.slice(0, 6)"
+                :key="report.id"
+                class="simple-item"
+              >
                 <div class="simple-main">
                   <div class="simple-title">
                     <el-tag :type="reportStatusTag(report.status)" size="small">
@@ -193,44 +248,6 @@
             </div>
             <el-empty v-else description="暂无待提交或审核中的报告" :image-size="70" />
           </el-card>
-
-          <el-card shadow="never" class="panel-card">
-            <template #header>
-              <div class="panel-head">
-                <div>
-                  <strong>当前模拟运行与趋势</strong>
-                  <small>{{ currentRunHint }}</small>
-                </div>
-                <el-button link type="primary" @click="router.push('/user/farms')">前往农场</el-button>
-              </div>
-            </template>
-            <div v-if="runningRun" class="run-info">
-              <div class="run-line">
-            <el-tag :type="simulationRunStatusTag(runningRun.status)" size="small">
-              {{ simulationRunStatusLabel(runningRun.status) }}
-                </el-tag>
-                <span>
-                  运行 #{{ runningRun.id }} · {{ simulationModeLabel(runningRun.mode) }} ·
-                  {{ runningRun.progressDays ?? 0 }}<template v-if="runningRun.durationDays"> / {{ runningRun.durationDays }}</template> 天
-                </span>
-              </div>
-              <div class="run-line muted">
-                <span>基准日 {{ runningRun.baseDate || '-' }}</span>
-                <span>当前模拟日 {{ runningRun.currentDate || '-' }}</span>
-                <span>种子 {{ runningRun.randomSeed ?? '-' }}</span>
-              </div>
-            </div>
-            <el-progress
-              v-if="runningRun && runningRun.durationDays"
-              :percentage="runPercent"
-              :stroke-width="8"
-              class="run-progress"
-            />
-            <div v-if="trendOption" class="trend-wrap">
-              <EChart :option="trendOption" height="220px" />
-            </div>
-            <el-empty v-else description="暂无趋势数据" :image-size="64" />
-          </el-card>
         </div>
       </template>
       <el-empty
@@ -243,6 +260,16 @@
 </template>
 
 <script setup>
+import '@/dashboard.css'
+import OverviewMetrics from '@/components/OverviewMetrics.vue'
+import {
+  Calendar as DateIcon,
+  Refresh as ReloadIcon,
+  MapLocation as FarmIcon,
+  Timer as TimeIcon,
+  Warning as RiskIcon,
+  Document as ReportIcon,
+} from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -263,6 +290,13 @@ import {
   warningStatusTag,
 } from '@/utils/v2'
 import { getSocket } from '@/utils/socket'
+
+const today = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'long',
+}).format(new Date())
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -351,10 +385,10 @@ const latestObservations = computed(() => {
   return []
 })
 
-const cards = computed(() => {
+const metrics = computed(() => {
   const data = overview.value || {}
   const run = runningRun.value
-  return [
+  const [farms, regions, batches, date, state, warnings, handled, reports, reviews] = [
     { label: '农场数', value: data.farmCount ?? 0, to: '/user/farms' },
     { label: '区域数', value: data.regionCount ?? 0, to: '/user/farms' },
     {
@@ -395,6 +429,12 @@ const cards = computed(() => {
       to: '/user/reports',
     },
   ]
+  return [
+    { icon: FarmIcon, main: farms, related: [regions, batches] },
+    { icon: TimeIcon, main: date, related: [state] },
+    { icon: RiskIcon, main: warnings, related: [handled] },
+    { icon: ReportIcon, main: reports, related: [reviews] },
+  ]
 })
 
 function normalizeTrend(source) {
@@ -413,7 +453,11 @@ function normalizeTrend(source) {
           : raw
         seriesList = usable.map((item) => ({
           name: item.name || item.label || '数值',
-          data: Array.isArray(item.data) ? item.data : Array.isArray(item.values) ? item.values : [],
+          data: Array.isArray(item.data)
+            ? item.data
+            : Array.isArray(item.values)
+              ? item.values
+              : [],
         }))
       }
     } else if (raw && typeof raw === 'object') {
@@ -425,7 +469,9 @@ function normalizeTrend(source) {
   } else {
     const points = listOf(source)
     if (points.length > 0) {
-      labels = points.map((point) => point.label || point.simDate || point.date || point.month || '')
+      labels = points.map(
+        (point) => point.label || point.simDate || point.date || point.month || '',
+      )
       seriesList = [
         {
           name: '数值',
@@ -435,10 +481,19 @@ function normalizeTrend(source) {
     }
   }
   if (labels.length === 0 || seriesList.length === 0) return null
-  const colors = ['#2f7d4f', '#3f8fb8', '#d79a2b']
+  const colors = ['#00866d', '#507bdc', '#ee9d39']
   return {
     tooltip: { trigger: 'axis' },
-    grid: { left: 50, right: 18, top: 26, bottom: 36 },
+    legend: {
+      show: seriesList.length > 1,
+      top: 0,
+      right: 6,
+      icon: 'circle',
+      itemWidth: 8,
+      itemHeight: 8,
+      textStyle: { color: '#586c7b', fontSize: 11 },
+    },
+    grid: { left: 40, right: 22, top: 42, bottom: 36 },
     xAxis: {
       type: 'category',
       boundaryGap: false,
@@ -523,185 +578,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.dashboard-page {
-  display: grid;
-  gap: 16px;
-}
-
-.welcome-banner {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 22px;
-  padding: 26px 28px;
-  border-radius: 18px;
-  color: #eff9f1;
-  background:
-    radial-gradient(circle at 90% 15%, rgba(170, 222, 185, 0.28), transparent 26%),
-    linear-gradient(120deg, #174632, #2c7954);
-}
-
-.eyebrow {
-  margin: 0 0 10px;
-  color: rgba(235, 248, 239, 0.65);
-  font-size: 12px;
-  letter-spacing: 1px;
-}
-
-.welcome-banner h2 {
-  margin: 0 0 10px;
-  font-size: 23px;
-}
-
-.banner-text {
-  max-width: 640px;
-  margin: 0;
-  color: rgba(236, 247, 238, 0.78);
-  font-size: 13px;
-  line-height: 1.8;
-}
-
-.banner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.banner-actions :deep(.el-button) {
-  border-color: rgba(235, 248, 239, 0.4);
-  background: rgba(255, 255, 255, 0.12);
-  color: #f2fbf4;
-}
-
-.banner-actions :deep(.el-button:hover) {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.banner-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.banner-badge {
-  flex: 0 0 auto;
-  padding: 7px 14px;
-  border: 1px solid rgba(235, 248, 239, 0.3);
-  border-radius: 999px;
-  font-size: 12px;
-}
-
-.banner-side :deep(.el-button) {
-  border-color: rgba(235, 248, 239, 0.4);
-  background: rgba(255, 255, 255, 0.12);
-  color: #f2fbf4;
-}
-
-.home-body {
-  display: grid;
-  gap: 16px;
-  min-height: 200px;
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.stat-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid #e6eee8;
-  border-radius: 12px;
-  background: #ffffff;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.stat-card:disabled {
-  cursor: default;
-}
-
-.stat-card:not(:disabled):hover {
-  border-color: #a9cfb8;
-  box-shadow: 0 6px 16px rgba(38, 79, 56, 0.07);
-}
-
-.stat-card span {
-  color: #7f9587;
-  font-size: 12px;
-}
-
-.stat-card strong {
-  color: #284c39;
-  font-size: 23px;
-  line-height: 1.2;
-}
-
-.stat-card small {
-  color: #98a89e;
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.stat-card.alert {
-  border-color: #f0d6cf;
-  background: #fffaf8;
-}
-
-.stat-card.alert strong {
-  color: #c5533e;
-}
-
-.content-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-
-.content-grid .panel-card.wide {
-  grid-column: span 2;
-}
-
-.content-grid {
-  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
-}
-
-.panel-card {
-  border: 1px solid #e6eee8;
-  border-radius: 14px;
-}
-
-.panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.panel-head strong {
-  display: block;
-  color: #204434;
-  font-size: 15px;
-}
-
-.panel-head small {
-  display: block;
-  margin-top: 4px;
-  color: #91a197;
-  font-size: 12px;
-}
-
 .cell-stack {
   display: flex;
   flex-direction: column;
@@ -787,25 +663,5 @@ onBeforeUnmount(() => {
 
 .trend-wrap {
   margin-top: 10px;
-}
-
-@media (max-width: 1000px) {
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .content-grid .panel-card.wide {
-    grid-column: span 1;
-  }
-}
-
-@media (max-width: 700px) {
-  .welcome-banner {
-    flex-direction: column;
-  }
-
-  .banner-side {
-    align-items: flex-start;
-  }
 }
 </style>

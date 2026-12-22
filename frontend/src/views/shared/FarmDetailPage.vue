@@ -1,21 +1,21 @@
 <template>
-  <div class="page-stack">
+  <div class="page-stack farm-detail">
     <el-alert
       v-if="loadError"
       type="error"
       :closable="false"
       show-icon
-      title="加载农场失败"
+      :title="loadErrorStatus === 403 ? '无权访问该农场' : '加载农场失败'"
       :description="loadError"
       class="full-alert"
     >
       <template #default>
-        <el-button size="small" @click="loadAll">重试</el-button>
+        <el-button v-if="loadErrorStatus !== 403" size="small" @click="loadAll">重试</el-button>
         <el-button size="small" @click="goBack">返回列表</el-button>
       </template>
     </el-alert>
 
-    <el-card v-if="farm" v-loading="loading" shadow="never" class="hero-card">
+    <el-card id="farm-top" v-if="farm" v-loading="loading" shadow="never" class="hero-card">
       <div class="hero-head">
         <div class="hero-main">
           <div class="hero-eyebrow">
@@ -63,7 +63,9 @@
         :closable="false"
         show-icon
         title="农场申请已被驳回"
-        :description="farm.reviewComment || farm.rejectReason || '请修改农场信息与配置后重新提交审批。'"
+        :description="
+          farm.reviewComment || farm.rejectReason || '请修改农场信息与配置后重新提交审批。'
+        "
         class="hero-alert"
       />
       <el-alert
@@ -94,7 +96,9 @@
       <div class="info-grid">
         <div>
           <span>负责人</span>
-          <strong>{{ farm.ownerName || farm.ownerRealName || `用户#${farm.ownerUserId ?? '-'}` }}</strong>
+          <strong>{{
+            farm.ownerName || farm.ownerRealName || `用户#${farm.ownerUserId ?? '-'}`
+          }}</strong>
         </div>
         <div>
           <span>联系方式</span>
@@ -125,23 +129,32 @@
     </el-card>
 
     <template v-if="farm">
-      <ConfigVersionPanel
-        :farm-id="farm.id"
-        :farm="farm"
-        :portal="portal"
-        @changed="handleConfigChanged"
-      />
-
-      <el-card shadow="never" class="regions-card">
+      <nav class="farm-jump" aria-label="农场详情分区">
+        <button @click="jumpTo('farm-top')">农场概况</button>
+        <button @click="jumpTo('farm-config')">配置与审批</button>
+        <button @click="jumpTo('farm-regions')">种植区域</button>
+        <button @click="jumpTo('farm-run')">模拟运行</button>
+      </nav>
+      <div id="farm-config" class="farm-anchor">
+        <ConfigVersionPanel
+          :farm-id="farm.id"
+          :farm="farm"
+          :portal="portal"
+          @changed="handleConfigChanged"
+        />
+      </div>
+      <el-card id="farm-regions" shadow="never" class="regions-card">
         <template #header>
           <div class="section-head">
             <div>
               <strong>区域</strong>
-              <small>
-                区域面积累计不得超过农场总面积；同一农场内区域按创建顺序统一显示为 A区、B区、C区……，不因作物是否重名而省略区号。
-              </small>
+              <small> 区域按创建顺序编号，总面积不能超过农场面积。 </small>
             </div>
-            <el-tooltip :disabled="!addRegionDisabledReason" :content="addRegionDisabledReason" placement="top">
+            <el-tooltip
+              :disabled="!addRegionDisabledReason"
+              :content="addRegionDisabledReason"
+              placement="top"
+            >
               <span>
                 <el-button
                   type="primary"
@@ -157,11 +170,7 @@
           </div>
         </template>
 
-        <el-empty
-          v-if="regions.length === 0"
-          :description="regionsEmptyText"
-          :image-size="84"
-        />
+        <el-empty v-if="regions.length === 0" :description="regionsEmptyText" :image-size="84" />
 
         <div v-else class="region-grid">
           <article v-for="region in regions" :key="region.id" class="region-card">
@@ -228,7 +237,9 @@
               </div>
               <div>
                 <span>当前批次</span>
-                <strong>{{ activeBatch(region)?.batchNo || activeBatch(region)?.batchName || '-' }}</strong>
+                <strong>{{
+                  activeBatch(region)?.batchNo || activeBatch(region)?.batchName || '-'
+                }}</strong>
               </div>
             </div>
 
@@ -236,15 +247,15 @@
               种植注意事项：{{ region.plantingNotes }}
             </p>
 
-            <button
-              type="button"
-              class="condition-toggle"
-              @click="toggleConditions(region)"
-            >
+            <button type="button" class="condition-toggle" @click="toggleConditions(region)">
               <span>12项适种条件摘要</span>
               <el-icon><component :is="conditionsOpen[region.id] ? ArrowUp : ArrowDown" /></el-icon>
             </button>
-            <div v-if="conditionsOpen[region.id]" v-loading="conditionsLoading[region.id]" class="condition-grid">
+            <div
+              v-if="conditionsOpen[region.id]"
+              v-loading="conditionsLoading[region.id]"
+              class="condition-grid"
+            >
               <div v-for="item in conditionsOf(region)" :key="item.key" class="condition-item">
                 <span>{{ item.label }}</span>
                 <strong>{{ item.text }}</strong>
@@ -252,10 +263,21 @@
             </div>
 
             <div class="region-actions">
-              <el-button link type="primary" :disabled="regionLocked" @click="openEditRegion(region)">
+              <el-button
+                link
+                type="primary"
+                :disabled="regionLocked"
+                @click="openEditRegion(region)"
+              >
                 编辑
               </el-button>
-              <el-button link type="primary" :disabled="regionLocked" @click="openBatchDialog(region)">
+              <el-button
+                link
+                type="primary"
+                :disabled="regionLocked || Boolean(activeBatch(region))"
+                :title="activeBatch(region) ? '该区域已有活动批次，请先采收或等待当前批次结束' : ''"
+                @click="openBatchDialog(region)"
+              >
                 生长周期与采收
               </el-button>
               <el-button
@@ -282,12 +304,14 @@
         </div>
       </el-card>
 
-      <SimulationWorkbench
-        :farm="farm"
-        :portal="portal"
-        @changed="handleSimulationChanged"
-        @completed="handleSimulationCompleted"
-      />
+      <div id="farm-run" class="farm-anchor">
+        <SimulationWorkbench
+          :farm="farm"
+          :portal="portal"
+          @changed="handleSimulationChanged"
+          @completed="handleSimulationCompleted"
+        />
+      </div>
     </template>
 
     <el-empty
@@ -333,12 +357,7 @@
       :batch-id="harvestBatchId"
       @saved="handleRecordSaved"
     />
-    <FarmFormDialog
-      v-model="editVisible"
-      :portal="portal"
-      :farm="farm"
-      @saved="handleFarmSaved"
-    />
+    <FarmFormDialog v-model="editVisible" :portal="portal" :farm="farm" @saved="handleFarmSaved" />
   </div>
 </template>
 
@@ -383,8 +402,10 @@ const portal = computed(() => route.meta.portal || 'user')
 const isAdmin = computed(() => portal.value === 'admin')
 const menuPermission = computed(() => (isAdmin.value ? 'admin:farms' : 'user:farms'))
 
+function jumpTo(id){ document.getElementById(id)?.scrollIntoView({block:'start'}) }
 const loading = ref(false)
 const loadError = ref('')
+const loadErrorStatus = ref(null)
 const submitting = ref(false)
 const farm = ref(null)
 const areaInfo = reactive({
@@ -456,7 +477,7 @@ function activeBatch(region) {
     .filter(
       (batch) =>
         String(batch.regionId) === String(region.id) &&
-        ['planned', 'growing'].includes(batch.growthStatus || batch.status),
+        ['planned', 'growing', 'harvestable'].includes(batch.growthStatus || batch.status),
     )
     .sort((a, b) => Number(b.id || 0) - Number(a.id || 0))
   return matched[0] || null
@@ -605,11 +626,14 @@ async function loadBatches() {
 async function loadAll({ silent = false } = {}) {
   if (!silent) loading.value = true
   loadError.value = ''
+  loadErrorStatus.value = null
   try {
     await loadFarm()
     await Promise.all([loadRegions(), loadBatches()])
     await loadArea()
   } catch (error) {
+    loadErrorStatus.value = error.status || null
+    if ([403, 404].includes(Number(error.status))) farm.value = null
     if (!silent) loadError.value = error.message || '加载农场详情失败'
   } finally {
     loading.value = false
@@ -641,6 +665,10 @@ function openEditRegion(region) {
 function openBatchDialog(region) {
   if (regionLocked.value) {
     ElMessage.warning('当前状态不可创建批次')
+    return
+  }
+  if (activeBatch(region)) {
+    ElMessage.warning('该区域已有活动批次，请先采收或等待当前批次结束')
     return
   }
   batchRegion.value = region
@@ -1022,6 +1050,62 @@ watch(
 
   .region-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.farm-anchor,
+.regions-card,
+.hero-card {
+  scroll-margin-top: 142px;
+  min-width: 0;
+}
+.farm-jump {
+  display: flex;
+  box-shadow: 0 4px 16px #18324908;
+  position: sticky;
+  top: 68px;
+  background: white;
+  z-index: 12;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 6px;
+  gap: 4px;
+}
+.farm-jump button {
+  background: none;
+  color: #455769;
+  border: 0;
+  cursor: pointer;
+  padding: 11px 16px;
+  font-size: 14px;
+  border-radius: 7px;
+}
+.farm-jump button:hover,
+.farm-jump button:focus {
+  background: #e6f6f1;
+  color: #006c54;
+}
+.hero-head {
+  background:
+    linear-gradient(90deg, #fff 22%, #ffffffa8 45%, transparent 85%),
+    url('@/rice.svg') center 52% / cover;
+  margin: -21px -21px 18px;
+  padding: 24px;
+}
+.hero-main h2 {
+  font-size: 26px;
+}
+.info-grid > div {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .farm-jump {
+    top: 58px;
+  }
+  .farm-jump button {
+    flex: 1;
+    padding: 10px 0;
+    font-size: 12px;
   }
 }
 </style>

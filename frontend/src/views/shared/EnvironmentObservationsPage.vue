@@ -1,6 +1,6 @@
 <template>
   <div class="page-stack">
-    <el-card shadow="never" class="page-card">
+    <FilterPanel title="观测范围" :filters="filters">
       <div class="toolbar">
         <div class="toolbar-left">
           <el-select
@@ -11,7 +11,12 @@
             class="filter-select wide"
             @change="handleFarmChange"
           >
-            <el-option v-for="farm in farmOptions" :key="farm.id" :label="farm.name" :value="farm.id" />
+            <el-option
+              v-for="farm in farmOptions"
+              :key="farm.id"
+              :label="farm.name"
+              :value="farm.id"
+            />
           </el-select>
           <el-select
             v-model="filters.regionId"
@@ -57,10 +62,11 @@
         </div>
         <el-tag type="warning" effect="plain">只读 · 模拟数据</el-tag>
       </div>
-      <p class="page-tip">
+      <details class="page-tip">
+        <summary>环境观测的数据来源</summary>
         环境数据由时间模拟按日写入（只读）。只有已配置对应模拟侦测器时才生成数据：露天区域使用外部气候侦测器，数据计入“环境趋势（模拟）”；设施栽培、人工气候干预、无土栽培等非露天区域需要区域模拟侦测器，数据计入“设施环境”。未配置侦测器时不生成数据。
-      </p>
-    </el-card>
+      </details>
+    </FilterPanel>
 
     <div class="overview-grid">
       <el-card shadow="never" class="page-card">
@@ -76,7 +82,9 @@
               <el-tag type="info" effect="plain" size="small">
                 当前指标：{{ envMetricLabel(activeMetric) }}
               </el-tag>
-              <el-button size="small" :loading="trendLoading" @click="loadTrend">刷新趋势</el-button>
+              <el-button size="small" :loading="trendLoading" @click="loadTrend"
+                >刷新趋势</el-button
+              >
             </div>
           </div>
         </template>
@@ -225,7 +233,9 @@
           <div>
             <span>种植方式</span>
             <strong>
-              {{ detailGroup.plantingMethod ? plantingMethodLabel(detailGroup.plantingMethod) : '-' }}
+              {{
+                detailGroup.plantingMethod ? plantingMethodLabel(detailGroup.plantingMethod) : '-'
+              }}
             </strong>
           </div>
           <div>
@@ -238,7 +248,13 @@
             <span v-else class="muted">否</span>
           </div>
         </div>
-        <el-table :data="detailGroup.rows" size="small" border empty-text="暂无指标明细">
+        <el-table
+          scrollbar-always-on
+          :data="detailGroup.rows"
+          size="small"
+          border
+          empty-text="暂无指标明细"
+        >
           <el-table-column label="指标" min-width="95">
             <template #default="{ row }">
               {{ envMetricLabel(row.metricKey || row.metric) }}
@@ -272,6 +288,7 @@
 </template>
 
 <script setup>
+import FilterPanel from '@/components/FilterPanel.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'

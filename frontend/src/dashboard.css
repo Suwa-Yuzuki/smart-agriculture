@@ -1,0 +1,133 @@
+.dashboard-page,
+.dashboard-page .home-body {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-page .welcome-banner {
+  position: relative;
+  color: white;
+  border-radius: 17px;
+  overflow: hidden;
+  background: #083f36;
+  isolation: isolate;
+  padding: 24px 30px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.welcome-banner:before,
+.welcome-banner:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.welcome-banner:before {
+  background: url('./tea.svg') center 47% / cover;
+  transform: scaleX(-1);
+}
+.welcome-banner:after {
+  background: linear-gradient(90deg, #06372ff5, #06372fbb 32%, #06372f0a 80%);
+}
+.welcome-banner .eyebrow {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #edf9f6;
+}
+.welcome-banner h2 {
+  font-size: 27px;
+  margin: 12px 0 20px;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+.welcome-banner .banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dashboard-page .welcome-banner .el-button {
+  margin: 0;
+  border-radius: 8px;
+  background: #10393470;
+  border: 1px solid #ffffff70;
+  color: white;
+  font-size: 13px;
+  height: 32px;
+  padding: 0 14px;
+  backdrop-filter: blur(10px);
+}
+.dashboard-page .banner-actions .el-button:first-child,
+.dashboard-page .welcome-banner .el-button:hover {
+  background: #d5f489;
+  border-color: #d5f489;
+  color: #14362c;
+}
+.dashboard-page .content-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+}
+.dashboard-page .panel-card {
+  min-width: 0;
+}
+.dashboard-page .panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.dashboard-page .panel-head small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #697b87;
+}
+.dashboard-page .panel-head .el-button {
+  font-size: 13px;
+}
+.dashboard-page .simple-item {
+  gap: 12px;
+}
+.dashboard-page .simple-main small,
+.dashboard-page .cell-stack small {
+  color: #687884;
+}
+@media (max-width: 1100px) {
+  .dashboard-page .content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .dashboard-page .welcome-banner {
+    padding: 20px 16px;
+    display: block;
+  }
+  .welcome-banner h2 {
+    font-size: 21px;
+  }
+  .dashboard-page .welcome-banner .el-button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .dashboard-page .welcome-banner .reload {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+  }
+  .welcome-banner .banner-actions {
+    gap: 6px;
+  }
+  .dashboard-page,
+  .dashboard-page .home-body,
+  .dashboard-page .content-grid {
+    gap: 12px;
+  }
+  .dashboard-page .approval-grid {
+    grid-template-columns: 1fr;
+  }
+}

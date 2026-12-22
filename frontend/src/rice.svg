@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+<title>云间梯田</title>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#94cdeb"/><stop offset=".47" stop-color="#ffe3ca"/>
+  </linearGradient>
+  <g id="house">
+    <path fill="#ffe1af" d="M0 0v-46l36-29 38 28V0z"/>
+    <path fill="#fff7db" d="M74 0v-46h77V0z"/>
+    <path fill="#274657" d="M-10-42 34-82h88l40 40H71L35-71 4-42Z"/>
+    <path fill="#143c51" d="M71-42h91v5H71zM24 0v-32h22V0zm62-12v-20h13v20zm24 0v-20h13v20zm23 0v-20h10v20z"/>
+    <path fill="#274657" d="M30-48h11v9H30z"/>
+    <path stroke="#fff" stroke-opacity=".34" stroke-width="2" d="M62-77l32 31m-8-31 32 31m-9-31 32 31"/>
+  </g>
+  <g id="tree">
+    <path fill="#165762" d="M0-134C-13-133-45-39-24-17Q-3 4 20-14C47-34 12-133 0-134"/>
+    <path fill="#278574" d="M0-134Q30-60 20-14C47-34 12-133 0-134"/>
+    <path fill="#143c51" d="M-4 0 0-87 4 0z"/>
+  </g>
+  <g id="grove">
+    <use href="#tree" transform="translate(38 0) scale(.6)"/>
+    <use href="#tree" transform="translate(75 0) scale(.82)"/>
+    <use href="#tree"/>
+  </g>
+  <path id="cloud" fill="#fffdf0" d="M0 0q41-2 62-13t46-7c38-47 106-33 116-7q41-6 55 11t106 16z"/>
+  <path id="bird" fill="#143c51" d="M0 0Q15-2 23 9Q33-9 53-7Q34-2 24 17Q14 5 0 0"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v1000H0z"/>
+<circle fill="#ffad77" cx="536" cy="310" r="93"/>
+<g opacity=".73">
+  <use href="#cloud" x="-87" y="229"/>
+  <use href="#cloud" transform="translate(479 284) scale(1.35 .54)"/>
+  <use href="#cloud" transform="translate(847 186) scale(.59 .41)"/>
+  <use href="#cloud" transform="translate(1060 224) scale(1.7 1.15)"/>
+</g>
+<g opacity=".85">
+  <use href="#bird" transform="translate(346 234) rotate(-9) scale(.74)"/>
+  <use href="#bird" transform="translate(410 202) rotate(12) scale(.55)"/>
+  <use href="#bird" transform="translate(448 230) scale(.4)"/>
+</g>
+<path fill="#accbda" d="M0 375Q85 368 181 319T335 334Q470 393 594 337T743 314Q798 304 885 262T1100 291T1321 342T1600 215V1000H0Z"/>
+<path fill="#6c9cb8" d="M0 301Q115 260 227 366T466 413Q534 371 621 382C772 406 866 274 972 319S1141 439 1284 383T1600 321V1000H0Z"/>
+<path fill="#fff9d5" opacity=".46" d="M184 415q170-3 252-14t122-1q58 11 280-7l-157 39zM787 367q176-21 237-18t236 18z"/>
+<path fill="#437c92" d="M0 359C141 324 263 479 509 450S815 339 967 391S1198 494 1376 401Q1482 351 1600 372V1000H0Z"/>
+<path fill="#275d71" d="M0 262Q95 278 175 387Q287 517 551 494Q765 471 827 386Q963 238 1070 375T1600 268V1000H0Z"/>
+<path fill="#fff4dc" opacity=".69" d="M109 449Q248 444 317 433Q394 409 484 429Q578 449 789 443Q543 452 404 455ZM684 390Q806 380 872 368T1031 388Z"/>
+<path fill="#418a81" d="M0 355Q150 372 234 480T632 522Q1042 387 1600 452V1000H0Z"/>
+<path fill="#abcf79" d="M0 392Q145 412 258 532H0Z"/>
+<path fill="#27716b" d="M0 413Q145 425 265 537H0Z"/>
+<path fill="#e7eac8" d="M0 558C206 491 458 624 714 504Q891 403 1600 501V1000H0Z"/>
+<path fill="#17706a" d="M1600 459Q994 423 829 491T546 545Q660 542 792 477T1600 420Z"/>
+<path fill="#80c079" d="M1600 430Q997 387 808 484T546 545Q660 542 792 477T1600 420Z"/>
+<use href="#grove" transform="translate(121 512) scale(1.2)"/>
+<use href="#house" transform="translate(213 508) scale(.85)"/>
+<use href="#house" transform="translate(329 517) scale(.66)"/>
+<use href="#grove" transform="translate(467 524) scale(.77)"/>
+<path fill="#175856" d="M0 451Q86 503 306 502Q492 494 614 558L0 614Z"/>
+<path fill="#9cca66" d="M0 476Q77 509 283 509T542 550Q387 514 0 560Z"/>
+<path fill="#b4e1d4" d="M0 527Q172 510 408 533C634 571 660 539 911 488Q1210 422 1600 496V1000H0Z"/>
+<path fill="#ffe3ad" d="M393 547Q621 585 811 513Q513 622 393 547M388 638L688 606L444 673Z"/>
+<path fill="#3f9a85" d="M0 549C315 505 462 620 706 539C520 631 243 562 0 591ZM1600 460Q914 457 698 553Q978 476 1600 506Z"/>
+<path fill="#74c3bd" d="M0 627C380 496 492 702 968 525Q1159 461 1600 538V1000H0Z"/>
+<path fill="#246f68" d="M0 608C330 506 522 704 923 529Q630 657 440 635Q169 601 0 678Z"/>
+<path fill="#95ce74" d="M0 608C330 506 522 704 923 529C490 745 393 546 0 642Z"/>
+<path fill="#b0dbcb" d="M1600 582C1226 469 802 529 645 655Q438 775 0 728V1000H1600Z"/>
+<path fill="#236769" d="M1600 530C1136 490 848 496 591 654Q441 764 0 681V783Q432 774 653 675Q993 492 1600 597Z"/>
+<path fill="#82c673" d="M1600 530C1136 490 848 496 591 654Q441 764 0 681V720Q377 775 613 660Q985 476 1600 560Z"/>
+<path fill="#4eaaa9" d="M1600 655Q1205 518 759 697T0 834V1000H1600Z"/>
+<path fill="#154e56" d="M0 798Q284 862 773 649Q1099 507 1600 620Q1233 570 832 711T0 915Z"/>
+<path fill="#5fba82" d="M0 798Q284 862 773 649Q1099 507 1600 620Q1181 538 800 673T0 850Z"/>
+<path fill="#103f49" d="M0 944Q533 898 804 797T1600 674V1000H0Z"/>
+<path fill="#459d79" d="M0 944Q533 898 804 797T1600 674Q1212 700 835 837T0 986Z"/>
+<path fill="#307f79" d="M738 1000Q1066 806 1600 796V1000Z"/>
+<path fill="#124951" d="M909 1000Q1156 849 1600 871V1000Z"/>
+</svg>

@@ -1381,6 +1381,17 @@ async function main() {
     autoWarnings.every((warning) => warning.status !== 'pending'),
     '自动运行预警均在生成时自动处理',
   )
+  const adminDraftList = await ok(
+    'GET',
+    '/api/simulation-reports?status=draft&page=1&pageSize=50',
+    adminToken,
+    undefined,
+    '管理员草稿报告列表',
+  )
+  const adminDraftRow = (adminDraftList.list || []).find(
+    (row) => Number(row.id) === Number(autoReportId),
+  )
+  check(adminDraftRow && adminDraftRow.canDestroy === true, '管理员本人/管理端草稿 canDestroy=true')
   const autoReplay = await ok(
     'POST',
     `/api/simulation-runs/${autoRunId}/replay`,
@@ -1459,6 +1470,20 @@ async function main() {
   check(autoDone2.status === 'completed', '第二次自动运行完成', { last: autoDone2 })
   check(autoDone2.progressDays === 3, '第二次自动运行推进 3 天')
   const autoReportId2 = Number(autoDone2.report.id)
+  const adminUserDraftList = await ok(
+    'GET',
+    '/api/simulation-reports?status=draft&page=1&pageSize=50',
+    adminToken,
+    undefined,
+    '管理员查看用户端草稿列表',
+  )
+  const adminUserDraftRow = (adminUserDraftList.list || []).find(
+    (row) => Number(row.id) === Number(autoReportId2),
+  )
+  check(
+    adminUserDraftRow && adminUserDraftRow.canDestroy === false,
+    '用户端发起的草稿对管理员 canDestroy=false',
+  )
   const autoRunBatches2 = await SimulationRunBatch.findAll({ where: { runId: autoRunId2 } })
   check(
     !autoRunBatches2.some((row) => Number(row.batchId) === Number(batchD.id)) &&
@@ -1571,7 +1596,10 @@ async function main() {
   })
   check(harvestsAfterVoid.length === 0, '作废不产生自动采收')
   const batchEAfterVoid = await PlantingBatch.findByPk(batchE.id)
-  check(batchEAfterVoid.growthStatus !== 'harvested', '作废后批次E 未标记已采收')
+  check(
+    batchEAfterVoid.growthStatus === 'growing',
+    '作废后可采收批次E 恢复为 growing，可继续下一轮',
+  )
 
   section('自动运行 2 复算')
   const autoReplay2 = await ok(

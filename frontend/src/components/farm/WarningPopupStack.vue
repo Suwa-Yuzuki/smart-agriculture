@@ -51,7 +51,7 @@ const props = defineProps({
   runId: { type: [Number, String], required: true },
   currentDate: { type: String, default: '' },
 })
-const emit = defineEmits(['changed'])
+const emit = defineEmits(['changed', 'reminder'])
 
 const SOCKET_EVENTS = ['warning:new', 'warning:repopup', 'warning:handled', 'warning:update']
 const POLL_INTERVAL = 500
@@ -126,6 +126,15 @@ const visibleWarnings = computed(() =>
     if (!stageOf(warning)) return false
     return !dismissed.value[dismissKey(warning)]
   }),
+)
+const reminderWarnings = computed(() =>
+  visibleWarnings.value.filter((warning) => stageOf(warning) === 'reminder'),
+)
+const reminderKey = computed(() =>
+  reminderWarnings.value
+    .map((warning) => Number(warning.id) || 0)
+    .sort((a, b) => a - b)
+    .join('|'),
 )
 
 async function fetchWarnings() {
@@ -219,6 +228,13 @@ watch(
   () => {
     fetchWarnings()
   },
+)
+watch(
+  reminderKey,
+  (next, previous) => {
+    if (next && next !== previous) emit('reminder', reminderWarnings.value)
+  },
+  { immediate: true },
 )
 
 onMounted(() => {

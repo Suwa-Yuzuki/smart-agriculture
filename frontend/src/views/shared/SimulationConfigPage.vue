@@ -1,16 +1,16 @@
 <template>
   <div class="page-stack">
-    <el-card shadow="never" class="page-card">
+    <el-card shadow="never" class="page-card config-intro">
       <div class="page-head">
         <div>
           <strong>种植模拟与环境配置</strong>
-          <small>
-            每农场仅一份配置，区域、阈值、侦测器与外部气候的修改直接生效；模拟前置审批请前往农场详情页提交并查看结果。
-          </small>
+          <small> 每个农场共用一份配置，修改后立即生效。请在农场详情中提交模拟审批。 </small>
         </div>
         <div class="head-actions">
           <el-button size="small" :loading="loading" @click="refreshAll">刷新</el-button>
-          <el-button v-if="farmId" link type="primary" @click="goFarmDetail">查看农场详情</el-button>
+          <el-button v-if="farmId" link type="primary" @click="goFarmDetail"
+            >查看农场详情</el-button
+          >
         </div>
       </div>
 
@@ -36,7 +36,12 @@
     </el-card>
 
     <template v-if="farmId">
-      <el-card v-if="loading && !configVersion" v-loading="true" shadow="never" class="page-card loading-card" />
+      <el-card
+        v-if="loading && !configVersion"
+        v-loading="true"
+        shadow="never"
+        class="page-card loading-card"
+      />
 
       <el-alert
         v-if="loadError"
@@ -48,11 +53,7 @@
         class="load-alert"
       />
 
-      <el-card
-        v-else-if="!configVersion && !loading"
-        shadow="never"
-        class="page-card"
-      >
+      <el-card v-else-if="!configVersion && !loading" shadow="never" class="page-card">
         <el-empty description="该农场暂无配置" :image-size="86">
           <p class="empty-hint">每农场仅一份配置，创建后可维护区域、阈值与模拟侦测器。</p>
           <el-tooltip
@@ -82,7 +83,9 @@
                 <div class="section-head">
                   <div>
                     <strong>种植方式与区域</strong>
-                    <small>每个区域固定 12 行阈值；数值型填写上下限，水分/土壤/养分填写文字说明。</small>
+                    <small
+                      >每个区域固定 12 行阈值；数值型填写上下限，水分/土壤/养分填写文字说明。</small
+                    >
                   </div>
                   <div class="section-actions">
                     <el-select
@@ -204,7 +207,13 @@
                   <el-table-column label="来源" width="86">
                     <template #default="{ row }">
                       <el-tag
-                        :type="row.source === 'crop' ? 'success' : row.source === 'legacy' ? 'info' : 'warning'"
+                        :type="
+                          row.source === 'crop'
+                            ? 'success'
+                            : row.source === 'legacy'
+                              ? 'info'
+                              : 'warning'
+                        "
                         size="small"
                         effect="plain"
                       >
@@ -257,7 +266,12 @@
                       </el-button>
                     </span>
                   </el-tooltip>
-                  <el-button v-if="editable" size="small" :disabled="!metricsDirty" @click="rebuildMetricRows">
+                  <el-button
+                    v-if="editable"
+                    size="small"
+                    :disabled="!metricsDirty"
+                    @click="rebuildMetricRows"
+                  >
                     撤销未保存修改
                   </el-button>
                   <span class="action-hint">
@@ -296,7 +310,9 @@
                   :empty-text="regionDetectorEmptyText"
                 >
                   <el-table-column label="编码" min-width="110">
-                    <template #default="{ row }">{{ row.detectorCode || row.code || '-' }}</template>
+                    <template #default="{ row }">{{
+                      row.detectorCode || row.code || '-'
+                    }}</template>
                   </el-table-column>
                   <el-table-column label="名称" min-width="130">
                     <template #default="{ row }">{{ row.name || '-' }}</template>
@@ -316,7 +332,9 @@
                   </el-table-column>
                   <el-table-column v-if="editable" label="操作" width="112">
                     <template #default="{ row }">
-                      <el-button link type="primary" @click="openDetectorDialog(row)">编辑</el-button>
+                      <el-button link type="primary" @click="openDetectorDialog(row)"
+                        >编辑</el-button
+                      >
                       <el-button link type="danger" @click="deleteDetector(row)">删除</el-button>
                     </template>
                   </el-table-column>
@@ -370,7 +388,10 @@
                       <div>
                         <span>状态</span>
                         <strong>
-                          <el-tag :type="detector.status === 'disabled' ? 'info' : 'success'" size="small">
+                          <el-tag
+                            :type="detector.status === 'disabled' ? 'info' : 'success'"
+                            size="small"
+                          >
                             {{ detector.status === 'disabled' ? '停用' : '启用' }}
                           </el-tag>
                         </strong>
@@ -382,10 +403,16 @@
                     </div>
                     <p class="detector-remark">备注：{{ detector.remark || '-' }}</p>
                     <div v-if="editable" class="detector-actions">
-                      <el-button link type="primary" @click="openDetectorDialog(detector, 'external')">
+                      <el-button
+                        link
+                        type="primary"
+                        @click="openDetectorDialog(detector, 'external')"
+                      >
                         编辑
                       </el-button>
-                      <el-button link type="danger" @click="deleteDetector(detector)">删除</el-button>
+                      <el-button link type="danger" @click="deleteDetector(detector)"
+                        >删除</el-button
+                      >
                     </div>
                   </div>
                 </template>
@@ -436,7 +463,12 @@
       width="560px"
       destroy-on-close
     >
-      <el-form ref="detectorFormRef" :model="detectorForm" :rules="detectorRules" label-position="top">
+      <el-form
+        ref="detectorFormRef"
+        :model="detectorForm"
+        :rules="detectorRules"
+        label-position="top"
+      >
         <div class="form-grid">
           <el-form-item label="侦测器编码" prop="detectorCode">
             <el-input
@@ -1389,6 +1421,36 @@ onMounted(async () => {
 
   .external-detector-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.config-intro :deep(.el-card__body) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.config-intro .selector-row {
+  margin: 0;
+  order: -1;
+}
+.config-intro .selector-item {
+  display: grid;
+  font-size: 14px;
+  font-weight: 600;
+  color: #253e42;
+}
+.config-intro .page-head {
+  flex: 1 1 420px;
+  margin: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+@media (max-width: 780px) {
+  .config-intro .page-head {
+    border: none;
+    padding: 0;
   }
 }
 </style>

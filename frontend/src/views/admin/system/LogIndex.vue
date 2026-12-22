@@ -51,7 +51,8 @@
         <el-button @click="handleReset">重置</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="logs" stripe empty-text="暂无操作日志">
+      <div class="records-title"><strong>操作记录</strong><span>共 {{total}} 条</span></div>
+<el-table scrollbar-always-on v-loading="loading" :data="logs" stripe empty-text="暂无操作日志">
         <el-table-column label="操作时间" width="165">
           <template #default="{ row }">{{ formatDateTimeShort(row.createdAt) }}</template>
         </el-table-column>

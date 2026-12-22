@@ -1,6 +1,6 @@
 <template>
   <div class="page-stack">
-    <el-card shadow="never" class="page-card">
+    <FilterPanel title="统计范围" :filters="filters">
       <div class="toolbar-left">
         <el-date-picker
           v-model="filters.dateRange"
@@ -21,7 +21,12 @@
           class="filter-select wide"
           @change="handleFarmChange"
         >
-          <el-option v-for="farm in farmOptions" :key="farm.id" :label="farm.name" :value="farm.id" />
+          <el-option
+            v-for="farm in farmOptions"
+            :key="farm.id"
+            :label="farm.name"
+            :value="farm.id"
+          />
         </el-select>
         <el-select
           v-model="filters.regionId"
@@ -45,7 +50,12 @@
           placeholder="作物"
           class="filter-select"
         >
-          <el-option v-for="crop in cropOptions" :key="crop.id" :label="crop.name" :value="crop.id" />
+          <el-option
+            v-for="crop in cropOptions"
+            :key="crop.id"
+            :label="crop.name"
+            :value="crop.id"
+          />
         </el-select>
         <el-select
           v-model="filters.batchId"
@@ -93,18 +103,11 @@
         <el-button type="primary" :loading="loading" @click="loadAll">统计</el-button>
         <el-button @click="handleReset">重置</el-button>
       </div>
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="统计口径"
-        class="scope-alert"
-      >
-        <template #default>
-          统计只读取已通过报告回写数据、采收记录及过程数据。风险、预警与模拟产量仅在报告审核通过后可见；产量按采收日期，模拟结果按审核通过日期及运行时间范围，预警按预警日期，农事按作业日期，批次按种植日期。普通用户仅统计本人农场，管理员可统计全平台。
-        </template>
-      </el-alert>
-    </el-card>
+      <details class="page-tip">
+        <summary>统计口径</summary>
+        统计只读取已通过报告回写数据、采收记录及过程数据。风险、预警与模拟产量仅在报告审核通过后可见；产量按采收日期，模拟结果按审核通过日期及运行时间范围，预警按预警日期，农事按作业日期，批次按种植日期。普通用户仅统计本人农场，管理员可统计全平台。
+      </details>
+    </FilterPanel>
 
     <el-alert
       v-if="loadError"
@@ -198,7 +201,12 @@
               <strong>分组明细</strong>
               <small>共 {{ breakdownTotal }} 条分组记录，可切换分组维度。</small>
             </div>
-            <el-select v-model="breakdownDimension" size="small" style="width: 150px" @change="loadBreakdown">
+            <el-select
+              v-model="breakdownDimension"
+              size="small"
+              style="width: 150px"
+              @change="loadBreakdown"
+            >
               <el-option label="按农场" value="farm" />
               <el-option label="按作物" value="crop" />
               <el-option label="按区域" value="region" />
@@ -207,7 +215,13 @@
             </el-select>
           </div>
         </template>
-        <el-table v-loading="breakdownLoading" :data="breakdownList" stripe empty-text="暂无分组明细">
+        <el-table
+          scrollbar-always-on
+          v-loading="breakdownLoading"
+          :data="breakdownList"
+          stripe
+          empty-text="暂无分组明细"
+        >
           <el-table-column
             v-for="column in breakdownColumns"
             :key="column.key"
@@ -215,7 +229,9 @@
             :min-width="column.width"
             show-overflow-tooltip
           >
-            <template #default="{ row }">{{ formatBreakdownCell(row[column.key], column.key) }}</template>
+            <template #default="{ row }">{{
+              formatBreakdownCell(row[column.key], column.key)
+            }}</template>
           </el-table-column>
         </el-table>
       </el-card>
@@ -231,6 +247,7 @@
 </template>
 
 <script setup>
+import FilterPanel from '@/components/FilterPanel.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'

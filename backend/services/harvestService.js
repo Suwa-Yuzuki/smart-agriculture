@@ -3,6 +3,8 @@ const {
   sequelize,
   HarvestRecord,
   PlantingBatch,
+  SimulationRun,
+  SimulationRunBatch,
   Farm,
   FarmRegion,
   Crop,
@@ -359,6 +361,68 @@ function conflictPayload(batchId, simulationRecords) {
   }
 }
 
+async function inferOriginalGrowthStatus(batch, farm, transaction) {
+  const latestRunBatch = await SimulationRunBatch.findOne({
+    where: { batchId: batch.id },
+    attributes: ['growthStatus'],
+    include: [{ model: SimulationRun, as: 'run', attributes: ['id', 'status'] }],
+    order: [['id', 'DESC']],
+    transaction,
+  })
+  if (latestRunBatch) {
+    const runStatus = latestRunBatch.run?.status
+    const snapshotStatus = latestRunBatch.growthStatus
+    if (['planned', 'growing', 'harvestable'].includes(snapshotStatus)) {
+      if (runStatus === 'voided') {
+        return snapshotStatus === 'planned' ? 'planned' : 'growing'
+      }
+      return snapshotStatus
+    }
+  }
+  const currentDate = farm?.simulationCurrentDate
+    ? toDateOnly(farm.simulationCurrentDate)
+    : null
+  if (!currentDate) return 'planned'
+  const plantingDate = toDateOnly(batch.plantingDate)
+  if (plantingDate && plantingDate > currentDate) return 'planned'
+  const expectedHarvestDate = toDateOnly(batch.expectedHarvestDate)
+  if (expectedHarvestDate && expectedHarvestDate <= currentDate) return 'harvestable'
+  return 'growing'
+}
+
+/**
+ * 人工采收与批次状态联动：
+ * - 人工记录累计采收面积达到批次面积时，批次转为 harvested（释放单活动批次占用）；
+ * - 人工记录被删除/调小导致覆盖不足时，若没有模拟自动采收记录，批次恢复原状态。
+ * 有 source=simulation 记录的批次由报告审核链路负责，保持 harvested。
+ */
+async function syncBatchHarvestState(batch, farm, transaction) {
+  if (!batch) return
+  const records = await HarvestRecord.findAll({
+    where: { batchId: batch.id },
+    attributes: ['source', 'harvestArea'],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  })
+  if (records.some((record) => record.source === 'simulation')) return
+
+  const batchArea = toNumberOrNull(batch.area)
+  const harvestedArea = records.reduce(
+    (total, record) => total + (toNumberOrNull(record.harvestArea) || 0),
+    0,
+  )
+  if (batchArea !== null && batchArea > 0 && harvestedArea + 1e-6 >= batchArea) {
+    if (batch.growthStatus !== 'harvested') {
+      await batch.update({ growthStatus: 'harvested' }, { transaction })
+    }
+    return
+  }
+  if (batch.growthStatus === 'harvested') {
+    const nextStatus = await inferOriginalGrowthStatus(batch, farm, transaction)
+    await batch.update({ growthStatus: nextStatus }, { transaction })
+  }
+}
+
 async function createRecord(payload = {}, user) {
   const batchId = parseId(payload.batchId, '种植批次')
   const recordId = await sequelize.transaction(async (transaction) => {
@@ -441,6 +505,7 @@ async function createRecord(payload = {}, user) {
         },
         { transaction },
       )
+      await syncBatchHarvestState(batch, farm, transaction)
       return existing.id
     }
 
@@ -458,6 +523,7 @@ async function createRecord(payload = {}, user) {
       },
       { transaction },
     )
+    await syncBatchHarvestState(batch, farm, transaction)
     return record.id
   }).catch((error) => {
     if (error.name === 'SequelizeUniqueConstraintError') {
@@ -520,6 +586,7 @@ async function updateRecord(recordId, payload = {}, user) {
       updates.remark = optionalText(payload.remark, '备注', 500)
     }
     await record.update(updates, { transaction })
+    await syncBatchHarvestState(batch, farm, transaction)
     return record.id
   })
   return getRecord(id, user)
@@ -528,7 +595,9 @@ async function updateRecord(recordId, payload = {}, user) {
 async function deleteRecord(recordId, user) {
   return sequelize.transaction(async (transaction) => {
     const record = await loadRecordEntity(recordId, { transaction, lock: transaction.LOCK.UPDATE })
-    await batchService.getBatchContext(record.batchId, user, { transaction })
+    const { batch, farm } = await batchService.getBatchContext(record.batchId, user, {
+      transaction,
+    })
     if (record.source === 'simulation') {
       throw new AppError(40901, '自动采收记录不可直接删除，请通过报告审核的合并/追加流程处理', 409)
     }
@@ -540,6 +609,7 @@ async function deleteRecord(recordId, user) {
       source: record.source,
     }
     await record.destroy({ transaction })
+    await syncBatchHarvestState(batch, farm, transaction)
     return result
   })
 }

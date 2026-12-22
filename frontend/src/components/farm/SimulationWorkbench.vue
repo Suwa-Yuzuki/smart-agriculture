@@ -303,7 +303,7 @@
             style="width: 220px"
           />
           <p class="field-hint">
-            以生长周期作为本次模拟的总时长，范围 1—3650 天；开始后暂停时可修改。
+            以生长周期作为本次模拟的总时长，范围 1—3650 天；推进达到批次作物生长周期（含相等）即可采收；开始后暂停时可修改。
           </p>
         </el-form-item>
         <el-form-item label="随机种子" prop="randomSeed">
@@ -349,7 +349,7 @@
             controls-position="right"
             style="width: 220px"
           />
-          <p class="field-hint">生长周期范围 1—3650 天；修改仅对本次运行生效。</p>
+          <p class="field-hint">生长周期范围 1—3650 天；推进达到作物生长周期（含相等）即可采收；修改仅对本次运行生效。</p>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -427,6 +427,7 @@
       v-if="currentRun && (isRunning || isPaused)"
       :run-id="currentRun.id"
       :current-date="currentRun.currentDate || currentRun.baseDate || ''"
+      @reminder="handleWarningReminder"
       @changed="handleWarningsChanged"
     />
   </el-card>
@@ -1005,6 +1006,14 @@ async function pauseRun() {
     }
   } finally {
     pausing.value = false
+  }
+}
+
+async function handleWarningReminder() {
+  if (currentRun.value?.status !== 'running' || currentRun.value?.mode !== 'auto') return
+  const paused = await pauseActiveRun({ silent: true })
+  if (paused) {
+    ElMessage.warning('D-1 自然灾害预警已触发自动暂停，处理后请继续模拟')
   }
 }
 

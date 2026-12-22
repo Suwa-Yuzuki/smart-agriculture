@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+<title>金色麦浪</title>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#ffd195"/><stop offset=".47" stop-color="#fff1bb"/>
+  </linearGradient>
+  <g id="house">
+    <path fill="#ffd588" d="M0 0v-46l36-29 38 28V0z"/>
+    <path fill="#fff7db" d="M74 0v-46h77V0z"/>
+    <path fill="#963d28" d="M-10-42 34-82h88l40 40H71L35-71 4-42Z"/>
+    <path fill="#542e2c" d="M71-42h91v5H71zM24 0v-32h22V0zm62-12v-20h13v20zm24 0v-20h13v20zm23 0v-20h10v20z"/>
+    <path fill="#963d28" d="M30-48h11v9H30z"/>
+    <path stroke="#fff" stroke-opacity=".34" stroke-width="2" d="M62-77l32 31m-8-31 32 31m-9-31 32 31"/>
+  </g>
+  <g id="tree">
+    <path fill="#89402a" d="M0-134C-13-133-45-39-24-17Q-3 4 20-14C47-34 12-133 0-134"/>
+    <path fill="#bd592b" d="M0-134Q30-60 20-14C47-34 12-133 0-134"/>
+    <path fill="#542e2c" d="M-4 0 0-87 4 0z"/>
+  </g>
+  <g id="grove">
+    <use href="#tree" transform="translate(38 0) scale(.6)"/>
+    <use href="#tree" transform="translate(75 0) scale(.82)"/>
+    <use href="#tree"/>
+  </g>
+  <path id="cloud" fill="#fffdf0" d="M0 0q41-2 62-13t46-7c38-47 106-33 116-7q41-6 55 11t106 16z"/>
+  <path id="bird" fill="#542e2c" d="M0 0Q15-2 23 9Q33-9 53-7Q34-2 24 17Q14 5 0 0"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v1000H0z"/>
+<circle fill="#ff8a50" cx="673" cy="295" r="128"/>
+<g opacity=".73">
+  <use href="#cloud" x="-87" y="229"/>
+  <use href="#cloud" transform="translate(479 284) scale(1.35 .54)"/>
+  <use href="#cloud" transform="translate(847 186) scale(.59 .41)"/>
+  <use href="#cloud" transform="translate(1060 224) scale(1.7 1.15)"/>
+</g>
+<g opacity=".85">
+  <use href="#bird" transform="translate(346 234) rotate(-9) scale(.74)"/>
+  <use href="#bird" transform="translate(410 202) rotate(12) scale(.55)"/>
+  <use href="#bird" transform="translate(448 230) scale(.4)"/>
+</g>
+<path fill="#ebb37b" d="M0 375Q85 368 181 319T335 334Q470 393 594 337T743 314Q798 304 885 262T1100 291T1321 342T1600 215V1000H0Z"/>
+<path fill="#d88d5d" d="M0 301Q115 260 227 366T466 413Q534 371 621 382C772 406 866 274 972 319S1141 439 1284 383T1600 321V1000H0Z"/>
+<path fill="#fff9d5" opacity=".46" d="M184 415q170-3 252-14t122-1q58 11 280-7l-157 39zM787 367q176-21 237-18t236 18z"/>
+<path fill="#b65d42" d="M0 359C141 324 263 479 509 450S815 339 967 391S1198 494 1376 401Q1482 351 1600 372V1000H0Z"/>
+<defs>
+  <g id="sail">
+    <path fill="#542e2c" d="M-4 0V-169H4V0Z"/>
+    <path fill="#fff7da" d="M4-168H30L23-50 4-41Z"/>
+    <path fill="none" stroke="#9a532d" stroke-width="3" d="M4-168H31L23-50 4-41M0-139H28M0-110H27M0-81H25"/>
+  </g>
+  <g id="grain">
+    <path stroke="currentColor" stroke-width="4" fill="none" d="M0 0Q1-150 0-265"/>
+    <path fill="currentColor" d="M0-143Q-29-152-32-199Q0-182 0-143M0-143Q29-152 32-199Q0-182 0-143M0-180Q-26-189-28-232Q0-214 0-180M0-180Q26-189 28-232Q0-214 0-180M0-218Q-18-256 0-289Q18-256 0-218M0-45Q10-118 58-150Q34-79 0-45M0-74Q-44-106-51-147Q-8-133 0-74"/>
+  </g>
+</defs>
+<path fill="#df8e39" d="M0 395Q218 362 510 480T1034 452T1600 425V1000H0Z"/>
+<path fill="#ffd75d" d="M0 425Q223 400 465 511Q629 595 1128 464T1600 464V1000H0Z"/>
+<use href="#grove" transform="translate(151 546) scale(.87)"/>
+<use href="#house" transform="translate(208 539) scale(.95)"/>
+<use href="#house" transform="translate(529 549) scale(.76)"/>
+<use href="#grove" transform="translate(708 570) scale(.65)"/>
+<g transform="translate(429 540)">
+  <path fill="#fff6d3" d="M-68 0-42-178H42L68 0Z"/>
+  <path fill="#efac62" d="M-68 0-42-178H-23L-26 0Z"/>
+  <path fill="#66382a" d="M-61-170Q0-294 61-170ZM-17 0V-44Q0-71 17-44V0ZM-9-116H9V-94H-9Z"/>
+  <path fill="#a84a29" d="M-40-178Q0-290 58-178Z"/>
+  <g transform="translate(0 -188) rotate(37)">
+    <use href="#sail"/><use href="#sail" transform="rotate(90)"/><use href="#sail" transform="rotate(180)"/><use href="#sail" transform="rotate(270)"/>
+    <circle r="16" fill="#fdd282" stroke="#773921" stroke-width="6"/>
+  </g>
+</g>
+<path fill="#f8b038" d="M0 563Q427 495 774 551T1600 492V1000H0Z"/>
+<path fill="#ffe27a" d="M0 552Q427 485 774 551Q488 510 0 629Z"/>
+<path fill="#ca6827" d="M0 713Q235 560 638 539Q354 576 0 801Z"/>
+<path fill="#fff0a5" d="M0 821Q405 559 661 541Q407 601 0 980Z"/>
+<path fill="#e68225" d="M229 1000Q379 707 690 545Q489 669 382 1000Z"/>
+<path fill="#ffda56" d="M503 1000Q507 676 715 550Q592 660 745 1000Z"/>
+<path fill="#c66826" d="M1090 1000Q722 685 735 552Q799 751 1350 1000Z"/>
+<path fill="#ffa82a" d="M1600 503C1113 528 993 659 862 726S345 852 0 854V1000H1600Z"/>
+<path fill="#af4f28" d="M1600 574Q1397 526 791 770Q539 884 0 828V1000H1600Z"/>
+<path fill="#803625" d="M0 704Q193 656 601 884T1600 764V1000H0Z"/>
+<use href="#grain" color="#bb5628" transform="translate(0 948) rotate(12) scale(0.65)"/>
+<use href="#grain" color="#e68a32" transform="translate(79 989) rotate(21) scale(1.35)"/>
+<use href="#grain" color="#ffd470" transform="translate(158 1020) rotate(30) scale(1.15)"/>
+<use href="#grain" color="#bb5628" transform="translate(237 1035) rotate(12) scale(0.95)"/>
+<use href="#grain" color="#e68a32" transform="translate(316 1031) rotate(21) scale(0.75)"/>
+<use href="#grain" color="#ffd470" transform="translate(395 1007) rotate(30) scale(1.4500000000000002)"/>
+<use href="#grain" color="#bb5628" transform="translate(474 971) rotate(12) scale(1.25)"/>
+<use href="#grain" color="#e68a32" transform="translate(553 929) rotate(21) scale(1.05)"/>
+<use href="#grain" color="#ffd470" transform="translate(632 891) rotate(30) scale(0.8500000000000001)"/>
+<use href="#grain" color="#bb5628" transform="translate(711 867) rotate(12) scale(0.65)"/>
+<use href="#grain" color="#e68a32" transform="translate(790 860) rotate(21) scale(1.35)"/>
+<use href="#grain" color="#ffd470" transform="translate(869 874) rotate(30) scale(1.15)"/>
+<use href="#grain" color="#bb5628" transform="translate(948 904) rotate(12) scale(0.95)"/>
+<use href="#grain" color="#e68a32" transform="translate(1027 944) rotate(21) scale(0.75)"/>
+<use href="#grain" color="#ffd470" transform="translate(1106 985) rotate(30) scale(1.4500000000000002)"/>
+<use href="#grain" color="#bb5628" transform="translate(1185 1018) rotate(12) scale(1.25)"/>
+<use href="#grain" color="#e68a32" transform="translate(1264 1035) rotate(21) scale(1.05)"/>
+<use href="#grain" color="#ffd470" transform="translate(1343 1032) rotate(30) scale(0.8500000000000001)"/>
+<use href="#grain" color="#bb5628" transform="translate(1422 1010) rotate(12) scale(0.65)"/>
+<use href="#grain" color="#e68a32" transform="translate(1501 974) rotate(21) scale(1.35)"/>
+<use href="#grain" color="#ffd470" transform="translate(1580 933) rotate(30) scale(1.15)"/>
+<use href="#grain" color="#bb5628" transform="translate(1659 894) rotate(12) scale(0.95)"/>
+<use href="#grain" color="#e68a32" transform="translate(1738 868) rotate(21) scale(0.75)"/>
+<path fill="#5e3029" d="M0 824Q290 775 528 915T1048 896T1600 814V1000H0Z"/>
+<use href="#grain" color="#5e3029" transform="translate(0 1050) rotate(20) scale(0.9)"/>
+<use href="#grain" color="#5e3029" transform="translate(111 1050) rotate(37) scale(1.6)"/>
+<use href="#grain" color="#5e3029" transform="translate(222 1050) rotate(36) scale(1.4)"/>
+<use href="#grain" color="#5e3029" transform="translate(333 1050) rotate(35) scale(1.2)"/>
+<use href="#grain" color="#5e3029" transform="translate(444 1050) rotate(34) scale(1)"/>
+<use href="#grain" color="#5e3029" transform="translate(555 1050) rotate(33) scale(1.7000000000000002)"/>
+<use href="#grain" color="#5e3029" transform="translate(666 1050) rotate(32) scale(1.5)"/>
+<use href="#grain" color="#5e3029" transform="translate(777 1050) rotate(31) scale(1.3)"/>
+<use href="#grain" color="#5e3029" transform="translate(888 1050) rotate(30) scale(1.1)"/>
+<use href="#grain" color="#5e3029" transform="translate(999 1050) rotate(29) scale(0.9)"/>
+<use href="#grain" color="#5e3029" transform="translate(1110 1050) rotate(28) scale(1.6)"/>
+<use href="#grain" color="#5e3029" transform="translate(1221 1050) rotate(27) scale(1.4)"/>
+<use href="#grain" color="#5e3029" transform="translate(1332 1050) rotate(26) scale(1.2)"/>
+<use href="#grain" color="#5e3029" transform="translate(1443 1050) rotate(25) scale(1)"/>
+<use href="#grain" color="#5e3029" transform="translate(1554 1050) rotate(24) scale(1.7000000000000002)"/>
+</svg>

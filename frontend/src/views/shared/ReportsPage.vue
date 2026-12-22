@@ -5,10 +5,10 @@
         <div>
           <strong>{{ isAdmin ? '模拟报告审核' : '模拟报告' }}</strong>
           <small v-if="isAdmin">
-            审核待审核报告（通过/驳回/作废），处理采收冲突；可对管理员来源的草稿执行物理销毁，对待提交报告发送提醒。
+            审核报告、处理采收冲突或提醒用户提交。仅管理员创建的草稿可销毁。
           </small>
           <small v-else>
-            查看模拟运行生成的报告，补充摘要并提交审核；已通过/已作废报告为终态，已提交报告内容冻结。
+            补充报告摘要后提交审核。提交后内容将冻结，已通过或已作废的报告不能再修改。
           </small>
         </div>
         <div class="head-actions">
@@ -53,7 +53,7 @@
           <el-button @click="handleReset">重置</el-button>
         </div>
 
-        <el-table v-loading="loading" :data="reports" stripe empty-text="暂无模拟报告">
+        <el-table scrollbar-always-on v-loading="loading" :data="reports" stripe empty-text="暂无模拟报告">
           <el-table-column label="报告" min-width="170">
             <template #default="{ row }">
               <div class="cell-stack">
@@ -98,7 +98,7 @@
           <el-table-column label="审核意见" min-width="150" show-overflow-tooltip>
             <template #default="{ row }">{{ row.reviewComment || '-' }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="250" fixed="right">
+          <el-table-column label="操作" width="190" fixed="right">
             <template #default="{ row }">
               <div class="row-actions">
                 <el-button link type="primary" @click="openDetail(row)">详情</el-button>
@@ -135,7 +135,7 @@
                   提醒
                 </el-button>
                 <el-button
-                  v-if="isAdmin && canDestroy && row.status === 'draft'"
+                  v-if="canDestroyReport(row)"
                   link
                   type="danger"
                   @click="destroyReport(row)"
@@ -164,7 +164,7 @@
         <p class="page-tip">
           以下为已完成模拟但尚未提交审核的报告草稿，可向负责人发送未提交提醒。
         </p>
-        <el-table v-loading="unsubmittedLoading" :data="unsubmitted" stripe empty-text="暂无未提交报告">
+        <el-table scrollbar-always-on v-loading="unsubmittedLoading" :data="unsubmitted" stripe empty-text="暂无未提交报告">
           <el-table-column label="报告" min-width="180">
             <template #default="{ row }">
               <div class="cell-stack">
@@ -286,7 +286,7 @@
               发送未提交提醒
             </el-button>
             <el-button
-              v-if="isAdmin && canDestroy && detailReport.status === 'draft'"
+              v-if="canDestroyReport(detailReport)"
               size="small"
               type="danger"
               plain
@@ -709,6 +709,14 @@ const canReview = computed(
 const canDestroy = computed(
   () => isAdmin.value && (authStore.can('report:destroy') || authStore.canAny([menuPermission.value])),
 )
+function canDestroyReport(row) {
+  return Boolean(
+    row &&
+      row.status === 'draft' &&
+      canDestroy.value &&
+      row.canDestroy === true,
+  )
+}
 const canRemind = computed(
   () => isAdmin.value && (authStore.can('report:remind') || authStore.canAny([menuPermission.value])),
 )

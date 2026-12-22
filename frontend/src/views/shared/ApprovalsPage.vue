@@ -15,7 +15,7 @@
       </button>
     </div>
 
-    <el-card shadow="never" class="page-card">
+    <FilterPanel title="审批筛选" :filters="filters">
       <div class="toolbar-left">
         <el-select
           v-model="filters.requestType"
@@ -75,7 +75,7 @@
         <el-button type="primary" @click="handleSearch">查询</el-button>
         <el-button @click="handleReset">重置</el-button>
       </div>
-    </el-card>
+    </FilterPanel>
 
     <el-card shadow="never" class="page-card">
       <div class="card-head">
@@ -88,7 +88,7 @@
         <el-tag type="info" effect="plain">共 {{ total }} 条</el-tag>
       </div>
 
-      <el-table v-loading="loading" :data="approvals" stripe empty-text="暂无审批记录">
+      <el-table scrollbar-always-on v-loading="loading" :data="approvals" stripe empty-text="暂无审批记录">
         <el-table-column label="审批类型" width="110">
           <template #default="{ row }">
             <el-tag :type="approvalTypeTag(row.requestType)" size="small">
@@ -321,6 +321,7 @@
 </template>
 
 <script setup>
+import FilterPanel from '@/components/FilterPanel.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

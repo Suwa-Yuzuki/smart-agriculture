@@ -13,7 +13,7 @@
  * - 开始模拟前置校验（区域、审批、外部/区域侦测器、批次）；
  * - 时间模拟：暂停、修改生长周期、继续、重置；
  * - 环境观测范围 environmentScope=external/facility；
- * - 文档B自动填报农事记录；生长周期 > 作物周期 -> 可采收，报告审批后仅可采收批次变为已采收；
+ * - 文档B自动填报农事记录；推进天数达到作物生长周期（含相等）即可采收，报告审批后仅可采收批次变为已采收；
  * - 未处理自然预警在退出前可重新处理，事件日后拒绝处理。
  */
 
@@ -284,6 +284,7 @@ async function main() {
   check(Number(cropShort.growthCycleDays) <= 6, '短周期作物生长周期不超过6天', {
     days: cropShort.growthCycleDays,
   })
+  const shortCycleDays = Number(cropShort.growthCycleDays)
   const plantingDate = '2027-07-01'
 
   section('管理员新建农场：直接建立唯一配置')
@@ -666,8 +667,8 @@ async function main() {
     'POST',
     `/farms/${farmA.id}/simulation-runs`,
     ownerToken,
-    { durationDays: 7, randomSeed: 42 },
-    '开始 7 天模拟',
+    { durationDays: shortCycleDays, randomSeed: 42 },
+    `开始 ${shortCycleDays} 天模拟（等于短周期作物生长周期）`,
   )
   const runId = Number(started.id)
   check(started.mode === 'auto' && started.status === 'running', '开始模拟为自动运行')
@@ -677,7 +678,7 @@ async function main() {
     (run) => run.status === 'completed',
     20000,
   )
-  check(completed.progressDays === 7, '推进到 7 天')
+  check(completed.progressDays === shortCycleDays, `推进到 ${shortCycleDays} 天`)
   const runtimeBatches = await SimulationRunBatch.findAll({
     where: { runId },
     order: [
@@ -687,7 +688,10 @@ async function main() {
   const runtimeA = runtimeBatches.find((row) => Number(row.batchId) === Number(batchA.id))
   const runtimeC = runtimeBatches.find((row) => Number(row.batchId) === Number(batchC.id))
   check(runtimeA && runtimeA.growthStatus === 'growing', '长周期批次保持生长中')
-  check(runtimeC && runtimeC.growthStatus === 'harvestable', '超过作物周期7>6的批次变为可采收')
+  check(
+    runtimeC && runtimeC.growthStatus === 'harvestable',
+    `推进天数等于作物周期${shortCycleDays}=${shortCycleDays}的批次变为可采收`,
+  )
   check(runtimeA.adjustedYield === null, '生长中批次不估算调整产量')
   check(runtimeC.adjustedYield !== null, '可采收批次写入调整产量')
   const batchAAfterRun = await PlantingBatch.findByPk(batchA.id)
@@ -1119,6 +1123,40 @@ async function main() {
   check(
     finishedWarningRun.report && finishedWarningRun.report.status === 'draft',
     '结束预警测试运行后生成草稿报告',
+  )
+
+  section('人工采收与批次释放')
+  const manualHarvest = await ok(
+    'POST',
+    '/harvest-records',
+    ownerToken,
+    {
+      batchId: Number(batchD.id),
+      harvestDate: batchD.expectedHarvestDate,
+      harvestArea: Number(batchD.area),
+      yield: 100,
+      harvesterId: Number(owner.id),
+      remark: '2.1 人工采收覆盖批次面积测试',
+    },
+    '登记覆盖批次面积的人工采收',
+  )
+  check(Number(manualHarvest.batchId) === Number(batchD.id), '人工采收关联批次D')
+  const batchDAfterManualHarvest = await PlantingBatch.findByPk(batchD.id)
+  check(
+    batchDAfterManualHarvest.growthStatus === 'harvested',
+    '人工采收累计面积覆盖批次后批次D转为 harvested',
+  )
+  await ok(
+    'DELETE',
+    `/harvest-records/${manualHarvest.id}`,
+    ownerToken,
+    undefined,
+    '删除人工采收记录',
+  )
+  const batchDAfterHarvestDelete = await PlantingBatch.findByPk(batchD.id)
+  check(
+    batchDAfterHarvestDelete.growthStatus === 'harvestable',
+    '人工采收删除后批次D恢复到运行快照的可采收状态',
   )
 
   section('结果汇总')

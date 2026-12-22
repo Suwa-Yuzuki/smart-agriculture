@@ -1,9 +1,5 @@
 <template>
-  <AuthShell
-    badge="新用户注册"
-    heading="创建用户账号"
-    subtitle="注册成功后自动获得普通用户角色，可进入用户端使用生产业务功能。"
-  >
+  <AuthShell heading="创建用户账号" subtitle="注册后即可创建农场，开始种植模拟。">
     <el-form
       ref="formRef"
       :model="form"
@@ -154,34 +150,6 @@ async function handleRegister() {
 
 .span-2 {
   grid-column: 1 / -1;
-}
-
-.submit-button {
-  width: 100%;
-  height: 44px;
-  margin-top: 6px;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-
-.auth-links {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 20px;
-  font-size: 13px;
-  color: #8a9a90;
-}
-
-.auth-links a {
-  color: #2f7d4f;
-  text-decoration: none;
-}
-
-.auth-links a:hover {
-  color: #1e5f41;
-  text-decoration: underline;
 }
 
 @media (max-width: 520px) {

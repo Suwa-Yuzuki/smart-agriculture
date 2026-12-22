@@ -26,7 +26,13 @@ function resizeChart() {
 }
 
 onMounted(() => {
-  chart = echarts.init(chartElement.value)
+  chart = echarts.init(chartElement.value, {
+    color: ['#00856b', '#567bd6', '#eca233', '#9369c9', '#dc6257', '#39a9b7'],
+    textStyle: { fontFamily: 'Segoe UI, Microsoft YaHei, sans-serif', color: '#55687b' },
+    categoryAxis: { axisLine: { lineStyle: { color: '#dce3ec' } } },
+    valueAxis: { splitLine: { lineStyle: { color: '#edf1f5', type: 'dashed' } } },
+    bar: { itemStyle: { borderRadius: [5, 5, 0, 0] } },
+  })
   chart.setOption(props.option || {})
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(resizeChart)

@@ -2499,7 +2499,9 @@ async function completeRunInternal(runId, options = {}) {
         toDateOnly(batch.plantingDate) > lastSimDate
       ) {
         nextGrowth = 'planned'
-      } else if (effectiveCycle > Number(batch.growthCycleDays)) {
+      // 有效生长天数达到批次固化的作物生长周期即可采收（含等号）。
+      // 开始/修改弹窗把该值描述为“模拟农作物的生长周期”，用户按作物周期填写时应正常成熟。
+      } else if (effectiveCycle >= Number(batch.growthCycleDays)) {
         nextGrowth = 'harvestable'
       } else {
         nextGrowth = 'growing'

@@ -60,6 +60,35 @@ const REVIEW_LABELS = { approve: '通过', reject: '驳回', void: '作废' }
 const REVIEW_STATUS = { approve: 'approved', reject: 'rejected', void: 'voided' }
 const APPROVAL_STATUS = { approve: 'approved', reject: 'rejected', void: 'voided' }
 
+function canDestroyDraft(report, run, user) {
+  if (!isAdminUser(user) || !run || report.status !== 'draft') return false
+  const actorId = currentUserId(user)
+  return Number(run.createdBy) === Number(actorId) || run.createdPortal === 'admin'
+}
+
+/**
+ * 报告作废后，本次运行内仍为 harvestable 的批次恢复为 growing，避免农场
+ * 因单活动批次约束无法继续下一轮。已经人工采收/审核通过的 harvested 批次保持不变。
+ */
+async function releaseHarvestableRunBatches(runId, transaction) {
+  const runBatches = await SimulationRunBatch.findAll({
+    where: { runId, growthStatus: 'harvestable' },
+    attributes: ['batchId'],
+    transaction,
+  })
+  const batchIds = [...new Set(runBatches.map((row) => Number(row.batchId)).filter(Boolean))]
+  if (!batchIds.length) return 0
+  const batches = await PlantingBatch.findAll({
+    where: { id: { [Op.in]: batchIds }, growthStatus: 'harvestable' },
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  })
+  for (const batch of batches) {
+    await batch.update({ growthStatus: 'growing' }, { transaction })
+  }
+  return batches.length
+}
+
 function parseSnapshot(value) {
   if (value === null || value === undefined) return null
   if (typeof value === 'string') {
@@ -256,6 +285,7 @@ async function listReports(query = {}, user) {
         'algorithmVersion',
         'finishedAt',
         'createdBy',
+        'createdPortal',
       ],
     }),
     loadUsers(userIds),
@@ -294,9 +324,12 @@ async function listReports(query = {}, user) {
             randomSeed: Number(run.randomSeed),
             algorithmVersion: run.algorithmVersion,
             finishedAt: iso(run.finishedAt),
+            createdBy: run.createdBy == null ? null : Number(run.createdBy),
+            createdPortal: run.createdPortal || null,
           }
         : null,
       runFinishedAt: run ? iso(run.finishedAt) : null,
+      canDestroy: canDestroyDraft(row, run, user),
       lossRate:
         Number(row.totalExpectedYield) > 0
           ? round2(
@@ -341,6 +374,8 @@ async function listUnsubmittedReports(query = {}, user) {
       'randomSeed',
       'algorithmVersion',
       'finishedAt',
+      'createdBy',
+      'createdPortal',
     ],
   })
   if (!completedRuns.length) return empty
@@ -395,11 +430,14 @@ async function listUnsubmittedReports(query = {}, user) {
             randomSeed: Number(run.randomSeed),
             algorithmVersion: run.algorithmVersion,
             finishedAt: iso(run.finishedAt),
+            createdBy: run.createdBy == null ? null : Number(run.createdBy),
+            createdPortal: run.createdPortal || null,
           }
         : null,
       waitingDays: finishedAt ? Math.max(0, round2((now - finishedAt.getTime()) / 86400000)) : null,
       totalExpectedYield: numOrNull(row.totalExpectedYield) ?? 0,
       totalAdjustedYield: numOrNull(row.totalAdjustedYield) ?? 0,
+      canDestroy: canDestroyDraft(row, run, user),
     })
   })
   return { list, total: result.count, page, pageSize }
@@ -641,6 +679,7 @@ async function getReportDetail(reportIdInput, user) {
       creatorName: userName(users, run.createdBy),
       creator: userBrief(users.get(Number(run.createdBy))),
     },
+    canDestroy: canDestroyDraft(report, run, user),
     configVersion: runConfigVersion
       ? {
           id: Number(runConfigVersion.id),
@@ -1227,6 +1266,7 @@ async function performReview(reportId, payload, user, options = {}) {
     if (decision === 'void') {
       run.status = 'voided'
       await run.save({ transaction })
+      await releaseHarvestableRunBatches(run.id, transaction)
     }
     return {
       report,
